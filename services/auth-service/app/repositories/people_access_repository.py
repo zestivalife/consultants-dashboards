@@ -294,6 +294,32 @@ class PeopleAccessRepository:
         result = await self._session.execute(stmt)
         return list(result.scalars().unique().all())
 
+    async def list_active_consultant_assignment_candidates(self) -> list[User]:
+        """Return active users whose effective role set includes consultant."""
+        stmt = (
+            select(User)
+            .options(
+                joinedload(User.role),
+                selectinload(User.user_roles).joinedload(UserRole.role),
+                selectinload(User.organization_memberships).joinedload(OrganizationMembership.organization),
+                selectinload(User.product_access).joinedload(UserProductAccess.product),
+            )
+            .where(
+                or_(
+                    User.role.has(Role.name == "consultant"),
+                    User.user_roles.any(UserRole.role.has(Role.name == "consultant")),
+                ),
+                User.is_active.is_(True),
+                User.is_verified.is_(True),
+                User.status == "ACTIVE",
+                User.deleted_at.is_(None),
+                User.archived_at.is_(None),
+            )
+            .order_by(User.first_name.asc().nulls_last(), User.email.asc())
+        )
+        result = await self._session.execute(stmt)
+        return list(result.scalars().unique().all())
+
     async def get_user_detail(self, user_id: uuid.UUID) -> User | None:
         stmt = (
             select(User)

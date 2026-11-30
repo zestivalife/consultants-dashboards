@@ -10,8 +10,10 @@ from app.routers.fiteatsy_bridge import (
     QaAdminProvisionRequest,
     _assert_owner_authority,
     create_external_practice_referral,
+    create_platform_consultant_referral,
     create_professional_assignments_batch,
     list_external_practice_professionals,
+    list_platform_consultants,
     list_professional_assignment_clients,
     provision_qa_admin,
 )
@@ -243,6 +245,33 @@ class FiteatsyOwnerBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(call.args[1], "https://fiteatsy.example/v1/internal/delegated/external-practice-referrals")
         self.assertEqual(call.kwargs["headers"]["Idempotency-Key"], "external-referral-123")
         self.assertEqual(call.kwargs["json"], body)
+
+    async def test_platform_consultant_list_uses_authoritative_auth_identity(self):
+        request = owner_request(method="GET")
+        candidates = [{"id": "22222222-2222-4222-8222-222222222222", "name": "Avengers Doom", "email": "avengers@example.test", "status": "ACTIVE", "professional_type": "DIETITIAN_NUTRITIONIST"}]
+        with patch("app.routers.fiteatsy_bridge._consultant_candidates", AsyncMock(return_value=(candidates, None))):
+            response = await list_platform_consultants(request)
+        self.assertEqual(response["professionals"][0]["authIdentityId"], candidates[0]["id"])
+        self.assertEqual(response["professionals"][0]["professionalType"], "DIETITIAN_NUTRITIONIST")
+
+    async def test_platform_referral_revalidates_candidate_and_forwards_no_browser_bearer(self):
+        permission = "fiteatsy.client.assign"
+        request = owner_request(permissions=[permission], products=["fiteatsy"], authorization="Bearer browser-token")
+        body = {"clientUserId": "11111111-1111-4111-8111-111111111111", "professionalUserId": "22222222-2222-4222-8222-222222222222", "reason": "Platform Consultant assignment", "allowReassignment": False}
+        candidate = {"id": body["professionalUserId"], "name": "Avengers Doom", "email": "avengers@example.test", "professional_type": "DIETITIAN_NUTRITIONIST"}
+        settings = SimpleNamespace(fiteatsy_service_url="https://fiteatsy.example")
+        with (
+            patch("app.routers.fiteatsy_bridge._consultant_candidates", AsyncMock(return_value=([candidate], None))),
+            patch("app.routers.fiteatsy_bridge.get_settings", return_value=settings),
+            patch("app.routers.fiteatsy_bridge.issue_fiteatsy_delegation", return_value="signed-write-token"),
+            patch("app.routers.fiteatsy_bridge.httpx.AsyncClient", FakeHttpClient),
+        ):
+            await create_platform_consultant_referral(request, body)
+        call = FakeHttpClient.request.await_args
+        self.assertEqual(call.args[1], "https://fiteatsy.example/v1/internal/delegated/platform-consultant-referrals")
+        self.assertNotIn("Authorization", call.kwargs["headers"])
+        self.assertEqual(call.kwargs["json"]["authIdentityId"], candidate["id"])
+        self.assertEqual(call.kwargs["json"]["professionalType"], "DIETITIAN_NUTRITIONIST")
 
     async def test_downstream_delegation_failure_does_not_expire_the_browser_session(self):
         permission = "fiteatsy.client.assignment.read"

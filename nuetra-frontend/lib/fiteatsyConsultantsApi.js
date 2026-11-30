@@ -589,6 +589,11 @@ export async function listFiteatsyExternalPracticeProfessionals() {
   return Array.isArray(body?.professionals) ? body.professionals : [];
 }
 
+export async function listFiteatsyPlatformConsultants() {
+  const body = await apiRequest('/platform/fiteatsy/platform-consultants', { method: 'GET' });
+  return Array.isArray(body?.professionals) ? body.professionals : [];
+}
+
 export async function listFiteatsySeniorClientAllocationPool({ query = '', assignment = 'all', limit = 50, offset = 0 } = {}) {
   const body = await requestFiteatsyJson(`/v1/professional-assignments/clients/pool?q=${encodeURIComponent(query)}&assignment=${encodeURIComponent(assignment)}&limit=${limit}&offset=${offset}`);
   return Array.isArray(body?.clients) ? body.clients : [];
@@ -621,6 +626,14 @@ export async function createFiteatsyProfessionalAssignment(payload) {
 
 export async function createFiteatsyExternalPracticeReferral(payload) {
   return apiRequest('/platform/fiteatsy/external-practice-referrals', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': globalThis.crypto.randomUUID() },
+    body: payload,
+  });
+}
+
+export async function createFiteatsyPlatformConsultantReferral(payload) {
+  return apiRequest('/platform/fiteatsy/platform-consultant-referrals', {
     method: 'POST',
     headers: { 'Idempotency-Key': globalThis.crypto.randomUUID() },
     body: payload,

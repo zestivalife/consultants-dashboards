@@ -96,6 +96,7 @@ class PeopleAccessUserRow(BaseModel):
     mentor: str | None = None
     consultant: str | None = None
     products: list[str] = Field(default_factory=list)
+    professional_type: str | None = None
     created_at: datetime
     last_login_at: datetime | None = None
     archived_at: datetime | None = None
@@ -317,6 +318,10 @@ class PeopleAccessMetadataResponse(BaseModel):
     services: list[ServiceCatalogItem]
     practitioners: list[PeopleAccessUserRow]
     mentors: list[PeopleAccessUserRow]
+    consultants: list[PeopleAccessUserRow]
+
+
+class ConsultantAssignmentCandidatesResponse(BaseModel):
     consultants: list[PeopleAccessUserRow]
 
 

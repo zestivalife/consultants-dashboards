@@ -46,6 +46,7 @@ from app.schemas.people_access import (
     PeopleAccessSummaryResponse,
     PeopleAccessUserRow,
     PeopleAccessUsersResponse,
+    ConsultantAssignmentCandidatesResponse,
     ProductOption,
     PermissionCatalogItem,
     RoleCloneRequest,
@@ -336,6 +337,7 @@ def _user_to_row(user: User) -> PeopleAccessUserRow:
         mentor=_display_name(membership.assigned_mentor) if membership else None,
         consultant=_display_name(membership.assigned_consultant) if membership else None,
         products=[access.product.name for access in user.product_access if getattr(access, "product", None)],
+        professional_type=user.industry,
         created_at=user.created_at,
         last_login_at=user.last_login_at,
         tags=membership.tags if membership else [],
@@ -489,6 +491,11 @@ async def get_metadata(session: AsyncSession) -> PeopleAccessMetadataResponse:
         mentors=[_user_to_row(user) for user in mentors],
         consultants=[_user_to_row(user) for user in consultants],
     )
+
+
+async def get_consultant_assignment_candidates(session: AsyncSession) -> ConsultantAssignmentCandidatesResponse:
+    users = await PeopleAccessRepository(session).list_active_consultant_assignment_candidates()
+    return ConsultantAssignmentCandidatesResponse(consultants=[_user_to_row(user) for user in users])
 
 
 async def get_user_detail(session: AsyncSession, user_id: uuid.UUID) -> UserProfileDetail:

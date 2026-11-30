@@ -100,6 +100,17 @@ async def get_metadata(
     return success_response(data=result.model_dump(mode="json"))
 
 
+@router.get("/assignment-candidates/consultants")
+async def get_consultant_assignment_candidates(
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    current_user: UserResponse = Depends(get_current_user),
+):
+    await _require_people_access(session, current_user, "users.read")
+    result = await people_access_service.get_consultant_assignment_candidates(session)
+    return success_response(data=result.model_dump(mode="json"))
+
+
 @router.get("/users")
 async def list_users(
     request: Request,

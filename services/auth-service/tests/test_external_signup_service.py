@@ -305,6 +305,7 @@ async def test_direct_registration_provisions_unverified_identity_and_resumes_wi
     assert users[0].is_verified is False
     assert users[0].email_verified is False
     assert users[0].mobile_verified is False
+    assert users[0].industry == "DIETITIAN_NUTRITIONIST"
     assert users[0].password_hash == original_password_hash
     assert external_signup_service.password_service.verify_password("QaDirect#2026Strong", users[0].password_hash)
     assert not external_signup_service.password_service.verify_password("Different#2026Strong", users[0].password_hash)
