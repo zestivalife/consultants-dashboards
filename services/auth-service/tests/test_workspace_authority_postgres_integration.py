@@ -93,6 +93,26 @@ async def test_auth_me_projects_only_persisted_role_and_membership_authority():
 
 
 @pytest.mark.asyncio
+async def test_consultant_assignment_candidates_eager_loads_membership_projection():
+    """The real async PostgreSQL path must not lazy-load fields during serialization."""
+    identities = await seed_identities()
+    from app.main import app
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
+        response = await client.get(
+            "/api/v1/owner/people-access/assignment-candidates/consultants",
+            headers={"X-User-Id": identities["super"]},
+        )
+
+    assert response.status_code == 200, response.text
+    consultants = response.json()["data"]["consultants"]
+    assert {item["email"] for item in consultants} >= {"internal@qa.invalid", "external@qa.invalid"}
+    assert all(item["id"] for item in consultants)
+    assert all(item["professional_type"] == "" or item["professional_type"] is None for item in consultants)
+
+
+@pytest.mark.asyncio
 async def test_invited_consultants_activate_membership_during_temporary_password_journey(monkeypatch):
     from app.services.password_service import password_service
     from app.services import auth_service

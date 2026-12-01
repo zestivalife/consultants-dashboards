@@ -301,7 +301,13 @@ class PeopleAccessRepository:
             .options(
                 joinedload(User.role),
                 selectinload(User.user_roles).joinedload(UserRole.role),
-                selectinload(User.organization_memberships).joinedload(OrganizationMembership.organization),
+                selectinload(User.organization_memberships).options(
+                    joinedload(OrganizationMembership.organization),
+                    joinedload(OrganizationMembership.department),
+                    joinedload(OrganizationMembership.assigned_practitioner),
+                    joinedload(OrganizationMembership.assigned_mentor),
+                    joinedload(OrganizationMembership.assigned_consultant),
+                ),
                 selectinload(User.product_access).joinedload(UserProductAccess.product),
             )
             .where(
