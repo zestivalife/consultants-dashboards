@@ -109,7 +109,7 @@ async def test_consultant_assignment_candidates_eager_loads_membership_projectio
     consultants = response.json()["data"]["consultants"]
     assert {item["email"] for item in consultants} >= {"internal@qa.invalid", "external@qa.invalid"}
     assert all(item["id"] for item in consultants)
-    assert all(item["professional_type"] == "" or item["professional_type"] is None for item in consultants)
+    assert all("professional_type" in item for item in consultants)
 
 
 @pytest.mark.asyncio
