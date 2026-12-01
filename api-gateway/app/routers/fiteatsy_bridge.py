@@ -26,6 +26,7 @@ OPERATIONS: dict[str, tuple[str, str, str]] = {
     "professional-assignment-delete": ("DELETE", "/v1/internal/delegated/professional-assignments/{id}", "fiteatsy.client.assignment.revoke"),
     "external-practice-professionals": ("GET", "/v1/internal/delegated/external-practice-referrals/professionals", "fiteatsy.client.assignment.read"),
     "external-practice-referral": ("POST", "/v1/internal/delegated/external-practice-referrals", "fiteatsy.client.assign"),
+    "platform-consultant-referral": ("POST", "/v1/internal/delegated/platform-consultant-referrals", "fiteatsy.client.assign"),
     "qa-identities-deactivate": ("POST", "/v1/internal/delegated/qa-identities/{id}/deactivate", "fiteatsy.qa.identity.deactivate"),
 }
 
@@ -37,6 +38,33 @@ class QaAdminProvisionRequest(BaseModel):
     email: str = Field(min_length=3, max_length=180, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
     mobileNumber: str = Field(pattern=r"^\+?[0-9]{10,15}$")
     reason: str = Field(min_length=3, max_length=240)
+
+
+async def _consultant_candidates(request: Request) -> tuple[list[dict[str, Any]] | None, JSONResponse | None]:
+    _, denied = _assert_owner_authority(request, "fiteatsy.client.assignment.read")
+    if denied:
+        return None, denied
+    authorization = request.headers.get("Authorization")
+    if not authorization:
+        return None, JSONResponse(status_code=401, content={"error": "AUTHENTICATION_REQUIRED", "message": "Authentication is required."})
+    settings = get_settings()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0)) as client:
+            response = await client.get(
+                f"{settings.auth_service_url.rstrip('/')}/api/v1/owner/people-access/assignment-candidates/consultants",
+                headers={"Authorization": authorization, "Accept": "application/json"},
+            )
+    except httpx.HTTPError:
+        logger.exception("consultant_candidate_authority_unavailable")
+        return None, JSONResponse(status_code=502, content={"error": "CONSULTANT_AUTHORITY_UNAVAILABLE", "message": "Consultant identity authority is temporarily unavailable."})
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {}
+    if not response.is_success:
+        return None, JSONResponse(status_code=response.status_code, content=payload or {"error": "CONSULTANT_AUTHORITY_REJECTED"})
+    candidates = payload.get("data", {}).get("consultants", [])
+    return candidates if isinstance(candidates, list) else [], None
 
 
 def _claim_values(payload: dict[str, Any], names: tuple[str, ...]) -> set[str]:
@@ -243,6 +271,46 @@ async def create_external_practice_referral(request: Request, body: dict[str, An
         "external_practice_referral",
         body,
     )
+
+
+@router.get("/platform-consultants")
+async def list_platform_consultants(request: Request):
+    candidates, denied = await _consultant_candidates(request)
+    if denied:
+        return denied
+    professionals = [{
+        "userId": item.get("id"),
+        "authIdentityId": item.get("id"),
+        "name": item.get("name") or item.get("email"),
+        "email": item.get("email"),
+        "role": "consultant",
+        "status": item.get("status"),
+        "professionalType": item.get("professional_type"),
+        "assignmentAuthority": "PLATFORM_CONSULTANT",
+    } for item in candidates or [] if item.get("id")]
+    return {"professionals": professionals}
+
+
+@router.post("/platform-consultant-referrals")
+async def create_platform_consultant_referral(request: Request, body: dict[str, Any]):
+    candidates, denied = await _consultant_candidates(request)
+    if denied:
+        return denied
+    professional_id = str(body.get("professionalUserId") or "")
+    candidate = next((item for item in candidates or [] if str(item.get("id")) == professional_id), None)
+    if candidate is None:
+        return JSONResponse(status_code=400, content={"error": "INVALID_PLATFORM_CONSULTANT_TARGET", "message": "The selected Consultant is not active and eligible for assignment."})
+    operation = OPERATIONS["platform-consultant-referral"]
+    trusted_body = {
+        "clientUserId": body.get("clientUserId"),
+        "authIdentityId": candidate.get("id"),
+        "displayName": candidate.get("name") or candidate.get("email"),
+        "email": candidate.get("email"),
+        "professionalType": candidate.get("professional_type"),
+        "reason": body.get("reason"),
+        "allowReassignment": body.get("allowReassignment", False),
+    }
+    return await _bridge(request, "platform_consultant_referral", operation[1], operation[2], "platform_consultant_referral", trusted_body)
 
 
 @router.get("/professional-assignments")
