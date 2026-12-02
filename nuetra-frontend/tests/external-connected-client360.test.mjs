@@ -5,6 +5,7 @@ import test from 'node:test';
 import { externalClient360Base, externalConnectedBiomarkerHistory, externalConnectedBiomarkers, externalConnectedHealthRecords } from '../lib/externalClientProfile.mjs';
 import { contentDispositionFilename } from '../lib/contentDisposition.mjs';
 import { canonicalOnboardingProjection, hydrateDirectoryOnboarding, projectAuthorizedHealthContext, reconcileAuthorizedMeasurements } from '../lib/connectedClient360.mjs';
+import { connectedClient360Configuration } from '../lib/client360Capabilities.mjs';
 
 const component = fs.readFileSync(new URL('../components/external/ExternalClient360.jsx', import.meta.url), 'utf8');
 const biomarkerHistory = fs.readFileSync(new URL('../components/external/ExternalBiomarkerHistory.jsx', import.meta.url), 'utf8');
@@ -14,6 +15,15 @@ test('connected external Client 360 uses the consented Practice Operations healt
   assert.match(component, /loadAuthorizedClient360\(client,getFiteatsyConnectionHealthContext\)/);
   const initialLoad = component.match(/const load = async \(\) => \{[\s\S]*?\n  const loadPendingReportReviews/)?.[0] || '';
   assert.doesNotMatch(initialLoad, /getExternalClient360\(client\.id\)/);
+});
+
+test('connected Client 360 does not request legacy profile evidence and derives entitled health tabs from consent', () => {
+  assert.match(component, /if\(active!==\'Health Profile\'\)return;if\(client\.connectionId&&client\.healthDataAuthorized\)/);
+  const effective = connectedClient360Configuration(
+    { profession: 'NUTRITIONIST', capabilities: ['DIET_PLAN'] },
+    { connectionId: 'connection-1', healthDataAuthorized: true, consentedScopes: ['PROFILE', 'BIOMARKERS', 'MEASUREMENTS'] },
+  );
+  assert.deepEqual(new Set(effective.capabilities), new Set(['DIET_PLAN', 'BIOMARKERS', 'MEASUREMENTS']));
 });
 
 test('directory and consented health data produce an explicit Client 360 base projection', () => {
