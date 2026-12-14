@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CONSULTANT_FEATURE_VISIBILITY,filterConsultantNavigation,isConsultantViewVisible,resolveConsultantFeatureVisibility} from '../lib/consultantFeatureVisibility.mjs';
+import {CONSULTANT_FEATURE_VISIBILITY,EXTERNAL_CONSULTANT_HIDDEN_VIEWS,filterConsultantNavigation,filterExternalConsultantNavigation,isConsultantViewVisible,resolveConsultantFeatureVisibility} from '../lib/consultantFeatureVisibility.mjs';
 
 const navigation=[['clients','Clients'],['reports','Reports'],['automations','Automations'],['settings','Settings']];
 
@@ -28,4 +28,16 @@ test('MP-011 isolated runtime flag restores hidden features without changing sto
     if(previous===undefined)delete process.env.NEXT_PUBLIC_EXTERNAL_ROUND2_FEATURES;
     else process.env.NEXT_PUBLIC_EXTERNAL_ROUND2_FEATURES=previous;
   }
+});
+
+test('external consultant sidebar hides only the approved presentation entries',()=>{
+  const navigation=[
+    ['dashboard','Dashboard'],['clients','Clients'],['leads','Leads'],['plans','Diet Plans'],['reports','Reports'],
+    ['communication','Communication'],['packages','Packages'],['billing','Billing'],['payments','Payments'],['ai-copilot','AI Copilot'],
+    ['marketplace','Public Profile'],['audit-centre','Audit Centre'],['resources','Resources'],['automations','Automations'],
+    ['referrals','Referrals'],['progress-reports','Progress Reports'],['forms','Forms'],['consents','Consents'],['documents','Documents'],
+    ['locations','Locations'],['support','Support'],['notification-centre','Notifications'],['global-search','Search & Recent'],['team','Team'],
+  ];
+  assert.equal(EXTERNAL_CONSULTANT_HIDDEN_VIEWS.size,18);
+  assert.deepEqual(filterExternalConsultantNavigation(navigation).map(([id])=>id),['dashboard','clients','leads','plans']);
 });
