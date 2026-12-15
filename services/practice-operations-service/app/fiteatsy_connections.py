@@ -207,6 +207,7 @@ def build_router(context_dependency, external_only, error):
         try: scopes = clean_scopes(body.scopes)
         except ValueError as exc: return error(request, 422, "INVALID_CONNECTION_SCOPE", str(exc))
         settings = get_settings(); now = datetime.now(timezone.utc)
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"), {"lock_key": f"pin:{ctx['tenant_id']}:{ctx['user_id']}:{body.client_id}"})
         existing = (await db.execute(text("SELECT id::text,expires_at,requested_scopes FROM external_fiteatsy_connection_invitations WHERE tenant_id=:tenant AND consultant_id=:consultant AND intended_client_id=:client AND status='PENDING' AND expires_at>NOW() ORDER BY created_at DESC LIMIT 1"), {"tenant":ctx["tenant_id"],"consultant":ctx["user_id"],"client":body.client_id})).mappings().first()
         if existing:
             return response(request, {"invitation_id": existing["id"], "status": "PENDING", "expires_at": existing["expires_at"], "scopes": existing["requested_scopes"], "display_once": False}, 200)
