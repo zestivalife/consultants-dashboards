@@ -19,6 +19,8 @@ test('Client 360 presentation optimisation stays at the rendering boundary', () 
   assert.match(dietPlan, /diet-editor-shell/);
   assert.doesNotMatch(dietPlan, /class\*=/);
   assert.match(commonFoodEditor, /xl:grid-cols-\[220px_minmax\(0,1fr\)\]/);
+  assert.match(commonFoodEditor, /layoutDensity = 'default'/);
+  assert.match(dietPlan, /layoutDensity="compact"/);
   assert.match(dietPlan, /Save version/);
   assert.match(dietPlan, /Approve exact version/);
   assert.match(dietPlan, /Publish to Client App/);
