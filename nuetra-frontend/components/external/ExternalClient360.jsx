@@ -176,7 +176,7 @@ export function ExternalClient360({ client, practiceName, onBack, onStatus, init
     {whatsappComposer&&<WhatsAppDialog client={client} overview={overview} state={whatsappComposer} setState={setWhatsappComposer} onClose={()=>setWhatsappComposer(null)} onSubmit={sendToWhatsApp}/>}
   </section>;
 }
-function CommandMetric({label,value,icon:Icon}){return <div className="flex min-h-28 flex-col justify-between rounded-2xl border border-white/80 bg-white/80 p-4 shadow-sm"><Icon size={17} className="text-slate-500"/><div><p className="text-2xl font-semibold tracking-[-0.04em] text-slate-950">{value}</p><p className="mt-1 text-xs font-medium text-slate-500">{label}</p></div></div>}
+function CommandMetric({label,value,icon:Icon}){return <div className="flex min-h-20 flex-col justify-between rounded-xl border border-white/80 bg-white/80 p-3 shadow-sm"><Icon size={17} className="text-slate-500"/><div><p className="text-xl font-semibold tracking-[-0.04em] text-slate-950">{value}</p><p className="mt-1 text-xs font-medium text-slate-500">{label}</p></div></div>}
 function basicProfileCard(data,overview){
   const legacy=data?.basicProfile&&typeof data.basicProfile==='object'&&!Array.isArray(data.basicProfile)?data.basicProfile:{};
   const legacyItem=(...keys)=>keys.map(key=>legacy[key]).find(item=>item&&typeof item==='object'&&!Array.isArray(item));
