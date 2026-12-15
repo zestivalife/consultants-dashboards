@@ -1,4 +1,30 @@
 const list = (value) => Array.isArray(value) ? value : value == null || value === '' ? [] : [value];
+const deniedConnectionStates = new Set(['REVOKED','EXPIRED','DISCONNECTED','SUSPENDED','CONSENT_REVOKED','CONSENT_EXPIRED']);
+
+export function hasAuthorizedHealthConnection(client = {}) {
+  if (!client.connectionId) return false;
+  const state = String(client.connectionState || client.relationshipStatus || client.status || '').toUpperCase();
+  return state === 'ACTIVE' || state === 'CONNECTED_CONSENT_ACTIVE';
+}
+
+export function projectDirectoryClient360(client = {}) {
+  return {
+    overview: {
+      id: client.id,
+      name: client.displayName || client.name || client.fullName || client.full_name || 'Client',
+      email: client.email || null,
+      primaryContact: client.mobile || client.phone || null,
+      dateOfBirth: null, age: null, gender: null,
+      status: client.status || 'ASSIGNED_CONNECTION_PENDING',
+      primaryGoal: null, documentCount: null, missingRequiredFields: [], missingSections: [],
+      dietPlanWarnings: ['CONSENT_PENDING'], fiteatsyAssessment: null,
+    },
+    sections: { aboutYou:{}, medicalHistory:{}, conditionsSymptoms:{}, allergiesFamilyHistory:{}, medicationsSupplements:{}, lifestyle:{}, sleepStress:{}, activityHydration:{}, nutrition:{}, goals:{}, measurements:{}, womensHealth:{}, reportsDocuments:{} },
+    provenance: {}, consent: { status: client.connectionState || client.relationshipStatus || client.status || 'ASSIGNED_CONNECTION_PENDING' },
+    documents: [], timeline: [], derived: { bmi: { status: 'NOT_AVAILABLE', value: null } },
+    onboarding: { state: 'ACCESS_RESTRICTED', completionPercent: null, source: 'CONSENT_REQUIRED', updatedAt: null },
+  };
+}
 
 export function projectConnectedClient360(client, healthContext = {}) {
   const profile = healthContext.profile || {};

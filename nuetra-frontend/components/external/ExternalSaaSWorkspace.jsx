@@ -78,6 +78,7 @@ function toClientVM(client){
   const onboarding=deriveOnboardingState(client);const intake=onboarding.state==='COMPLETED'?'Complete':onboarding.state==='NOT_STARTED'?'Not started':onboarding.completionPercent===null?'Status unavailable':`${onboarding.completionPercent}% complete`;
   return {
     ...client,
+    displayName: client.displayName||client.name||client.fullName||client.full_name||client.clientName||client.client_name||'Unnamed client',
     displayStatus: STATUS_LABEL[client.status] || 'Active',
     intakeLabel: intake,
     goal: client.primaryGoal || 'Not provided',

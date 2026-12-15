@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectConnectedClient360} from '../lib/connectedClient360.mjs';
+import {hasAuthorizedHealthConnection, projectConnectedClient360, projectDirectoryClient360} from '../lib/connectedClient360.mjs';
 
 test('projects a consent-backed Fiteatsy connection into Client 360 without legacy external-client identity',()=>{
   const result=projectConnectedClient360({id:'fc_rest',displayName:'Rest fit',connectionId:'connection-1',status:'CONNECTED_CONSENT_ACTIVE',relationshipStatus:'CONNECTED_CONSENT_ACTIVE'}, {
@@ -12,6 +12,14 @@ test('projects a consent-backed Fiteatsy connection into Client 360 without lega
   assert.equal(result.sections.nutrition.dietPreference,'NON_VEGETARIAN');
   assert.equal(result.consent.status,'CONNECTED_CONSENT_ACTIVE');
   assert.equal(result.derived.bmi.value,25.9);
+});
+
+test('projects pending directory clients without requesting protected health context',()=>{
+  const client={id:'client-1',name:'Doom',connectionId:'connection-1',connectionState:'PENDING'};
+  assert.equal(hasAuthorizedHealthConnection(client),false);
+  const result=projectDirectoryClient360(client);
+  assert.equal(result.overview.name,'Doom');
+  assert.equal(result.onboarding.state,'ACCESS_RESTRICTED');
 });
 
 test('projects canonical Fiteatsy food preferences and assessment status without false missing states',()=>{
