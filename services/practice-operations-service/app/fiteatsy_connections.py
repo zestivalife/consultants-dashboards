@@ -225,6 +225,10 @@ def build_router(context_dependency, external_only, error):
                 pin = candidate; invitation_id = candidate_id
                 break
         if pin is None or invitation_id is None:
+            existing = (await db.execute(text("SELECT id::text,expires_at,requested_scopes FROM external_fiteatsy_connection_invitations WHERE tenant_id=:tenant AND consultant_id=:consultant AND intended_client_id=:client AND status='PENDING' AND expires_at>NOW() ORDER BY created_at DESC LIMIT 1"), {"tenant":ctx["tenant_id"],"consultant":ctx["user_id"],"client":body.client_id})).mappings().first()
+            if existing:
+                await db.rollback()
+                return response(request, {"invitation_id": existing["id"], "status": "PENDING", "expires_at": existing["expires_at"], "scopes": existing["requested_scopes"], "display_once": False}, 200)
             await db.rollback()
             return error(request, 503, "CONNECTION_PIN_UNAVAILABLE", "A unique Connection PIN could not be issued. Please retry.")
         await db.execute(text("INSERT INTO external_fiteatsy_connection_events(id,tenant_id,invitation_id,event_type,actor_type,actor_id,event_data,created_at) VALUES(:id,:tenant,:invitation,'INVITATION_CREATED','CONSULTANT',:actor,CAST(:data AS JSONB),:now)"), {"id": uuid4(), "tenant": ctx["tenant_id"], "invitation": invitation_id, "actor": ctx["user_id"], "data": json.dumps({"scopes": scopes}), "now": now})
