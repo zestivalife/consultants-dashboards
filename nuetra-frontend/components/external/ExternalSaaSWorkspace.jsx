@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity, Bell, Building2, CalendarDays, CheckCircle2, ChevronRight, CircleAlert, ClipboardList, FileClock,
-  FileText, FolderLock, HeartPulse, LayoutDashboard, Menu, MessageCircle, Plus, Search, Settings,
+  FileText, FolderLock, HeartPulse, LayoutDashboard, Link2, Menu, MessageCircle, Plus, Search, Settings,
   Sparkles, UserRound, UserRoundPlus, UsersRound, X, PackageOpen, ReceiptIndianRupee, Library, Workflow, ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
