@@ -244,7 +244,7 @@ export default function ExternalMultiDietPlan({ clientId, clientName='Client', c
   const confirmedBiomarkers=(context?.biomarkers||[]).filter(item=>!item.reviewStatus||item.reviewStatus==='CONFIRMED'||item.review_status==='CONFIRMED');
   if (loading) return <div className="rounded-2xl bg-white p-12 text-center text-sm text-slate-500">Loading all Diet Plans…</div>;
 
-  return <div className="space-y-4">
+  return <div className="space-y-4"><style>{`.diet-editor-shell [class*="xl:grid-cols-[220px_minmax(0,1fr)]"]{grid-template-columns:180px minmax(0,1fr)}.diet-editor-shell [class*="xl:grid-cols-[220px_minmax(0,1fr)]"]{column-gap:0.75rem}`}</style>
     {loadError&&<section role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-900"><p className="font-semibold">{loadError}</p><button type="button" onClick={()=>load(selectedId)} className="mt-3 min-h-11 rounded-xl border border-rose-300 bg-white px-4 font-semibold">Retry</button></section>}
     <section className={`rounded-2xl border p-5 ${readiness.outcome==='READY'?'border-emerald-200 bg-emerald-50':readiness.outcome==='ERROR'?'border-rose-200 bg-rose-50':'border-amber-200 bg-amber-50'}`}>
       <p className="text-xs font-bold uppercase tracking-wider">Nutrition Assessment readiness</p>
@@ -259,14 +259,14 @@ export default function ExternalMultiDietPlan({ clientId, clientName='Client', c
       <button type="button" onClick={onReviewMeasurements} className="mt-4 min-h-11 rounded-xl border border-blue-300 bg-white px-4 text-sm font-semibold text-blue-900">Review measurements in Client360</button>
     </section>
 
-    <section className="rounded-2xl border border-slate-200 bg-white p-5">
+    <section className="diet-editor-shell rounded-2xl border border-slate-200 bg-white p-4">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">All Diet Plans</p><h3 className="mt-1 text-xl font-semibold">{plansStatus==='error'?'Plan count unavailable':plansStatus==='partial'?`${plans.length} loaded ${plans.length===1?'plan':'plans'} · some unavailable`:`${plans.length} independent ${plans.length===1?'plan':'plans'}`}</h3></div>{plans.length > 0 && <label className="text-sm font-semibold">Selected plan<select aria-label="Selected Diet Plan" value={selected?.id || ''} onChange={(event) => {selectedIdRef.current=event.target.value;setSelectedId(event.target.value);}} className="ml-2 min-h-11 rounded-xl border border-slate-200 px-3">{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {plan.status.replaceAll('_', ' ')}</option>)}</select></label>}</div>
       {plans.length===0&&!loadError&&<p className="mt-4 text-sm text-slate-500">No independent Diet Plans have been created for this client.</p>}
       {plans.length > 0 && <div className="mt-4 grid gap-3 md:grid-cols-2">{plans.map((plan) => <button key={plan.id} onClick={() => {selectedIdRef.current=plan.id;setSelectedId(plan.id);}} className={`rounded-xl border p-4 text-left ${plan.id === selected?.id ? 'border-blue-500 bg-blue-50' : 'border-slate-200'}`}><strong>{plan.name}</strong><p className="mt-1 text-xs text-slate-500">{plan.status.replaceAll('_', ' ')} · {targetLabel(plan.version.plan.dailyTargets.calories,'kcal')} · {targetLabel(plan.version.plan.dailyTargets.protein,'g protein')}</p><p className="mt-1 text-xs text-slate-400">Updated {new Date(plan.updatedAt).toLocaleString()}</p></button>)}</div>}
     </section>
 
     {selected && <>
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-blue-700">{selected.status.replaceAll('_',' ')}</p>
@@ -293,7 +293,7 @@ export default function ExternalMultiDietPlan({ clientId, clientName='Client', c
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <CommonFoodPlanEditor key={`${selected.id}:${selected.version.id}`} ref={editorRef} clientId={clientId} dietPlanId={selected.id} planVersionId={selected.version.id} generationRequestId={generationRequest.planId === selected.id ? generationRequest.id : editorState.generationRequestId} generateMissingOnLoad={false} lifecycle={editorState.lifecycle} initialOptions={selected.version.plan.meals.flatMap((meal) => meal.options)} legacyMealPlan={{}} readOnly={editorState.readOnly} authoringApi={authoringApi} templatesEnabled={false} proposalsEnabled={false} autoBalanceEnabled={false} onDirtyChange={setEditorDirty} onProgressChange={setEditorProgress} onGenerationRequestHandled={handleGenerationRequestHandled} onStale={() => load(selected.id)} />
       </section>
-      <section className="rounded-2xl border bg-white p-5">
+      <section className="rounded-2xl border bg-white p-4">
         <h4 className="font-semibold">Version history</h4>
         <p className="mt-1 text-xs text-slate-500">Every saved and published version remains available for audit and comparison.</p>
         <ul className="mt-2 space-y-1 text-sm">{selected.versions.map(version=><li key={version.id}>Version {version.version} · {version.status} · {version.nutrition_snapshot?.option_count||0}/35 options</li>)}</ul>
