@@ -244,7 +244,7 @@ export default function ExternalMultiDietPlan({ clientId, clientName='Client', c
   const confirmedBiomarkers=(context?.biomarkers||[]).filter(item=>!item.reviewStatus||item.reviewStatus==='CONFIRMED'||item.review_status==='CONFIRMED');
   if (loading) return <div className="rounded-2xl bg-white p-12 text-center text-sm text-slate-500">Loading all Diet Plans…</div>;
 
-  return <div className="space-y-4"><style>{`.diet-editor-shell [class*="xl:grid-cols-[220px_minmax(0,1fr)]"]{grid-template-columns:180px minmax(0,1fr)}.diet-editor-shell [class*="xl:grid-cols-[220px_minmax(0,1fr)]"]{column-gap:0.75rem}`}</style>
+  return <div className="space-y-4">
     {loadError&&<section role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-900"><p className="font-semibold">{loadError}</p><button type="button" onClick={()=>load(selectedId)} className="mt-3 min-h-11 rounded-xl border border-rose-300 bg-white px-4 font-semibold">Retry</button></section>}
     <section className={`rounded-2xl border p-5 ${readiness.outcome==='READY'?'border-emerald-200 bg-emerald-50':readiness.outcome==='ERROR'?'border-rose-200 bg-rose-50':'border-amber-200 bg-amber-50'}`}>
       <p className="text-xs font-bold uppercase tracking-wider">Nutrition Assessment readiness</p>

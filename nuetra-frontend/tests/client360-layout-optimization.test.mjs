@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 
 const client360 = readFileSync(new URL('../components/external/ExternalClient360.jsx', import.meta.url), 'utf8');
 const dietPlan = readFileSync(new URL('../components/external/ExternalMultiDietPlan.jsx', import.meta.url), 'utf8');
+const commonFoodEditor = readFileSync(new URL('../components/platform/CommonFoodPlanEditor.jsx', import.meta.url), 'utf8');
 
 test('Client 360 presentation optimisation stays at the rendering boundary', () => {
   assert.doesNotMatch(client360, /client360-compact|<style>/);
@@ -16,7 +17,8 @@ test('Client 360 presentation optimisation stays at the rendering boundary', () 
   assert.match(client360, /ExternalBiomarkerHistory/);
   assert.match(client360, /onSaveDates/);
   assert.match(dietPlan, /diet-editor-shell/);
-  assert.match(dietPlan, /xl:grid-cols-\[220px_minmax\(0,1fr\)\]/);
+  assert.doesNotMatch(dietPlan, /class\*=/);
+  assert.match(commonFoodEditor, /xl:grid-cols-\[220px_minmax\(0,1fr\)\]/);
   assert.match(dietPlan, /Save version/);
   assert.match(dietPlan, /Approve exact version/);
   assert.match(dietPlan, /Publish to Client App/);
