@@ -43,7 +43,7 @@ import { getDashboardCommandCentre,getPracticeConfiguration,getProfessionIntelli
 import { Button, PageHeader, ProgressBar, Surface, externalWorkspaceClass } from './ui/ExternalUI';
 import {resolveProfessionExperience} from '../../lib/professionExperience';
 import {client360CapabilityState} from '../../lib/client360Capabilities.mjs';
-import {filterConsultantNavigation,isConsultantViewVisible} from '../../lib/consultantFeatureVisibility.mjs';
+import {EXTERNAL_CONSULTANT_HIDDEN_VIEWS,filterConsultantNavigation,filterExternalConsultantNavigation,isConsultantViewVisible} from '../../lib/consultantFeatureVisibility.mjs';
 
 const NAV = [
   ['dashboard', 'Dashboard', LayoutDashboard],
@@ -131,8 +131,8 @@ export function ExternalSaaSWorkspace(){
     if(id==='analytics') return teamAccess?.permissions?.includes('ANALYTICS_VIEW');
     return true;
   }).map(item=>item[0]==='consultations'?[item[0],`${professionExperience.terminology.consultation}s`,item[2]]:item[0]==='goals'?[item[0],`${professionExperience.terminology.goal}s & Progress`,item[2]]:item),[professionExperience,teamAccess]);
-  const visibleNav=useMemo(()=>{const items=filterConsultantNavigation(NAV).filter(([id])=>(id!=='plans'||dietPlanEnabled)&&(id!=='referrals'||teamAccess?.permissions?.includes('REFERRAL_VIEW'))&&(id!=='progress-reports'||teamAccess?.permissions?.includes('REPORT_VIEW'))&&(id!=='forms'||teamAccess?.permissions?.includes('TEMPLATE_VIEW'))&&(id!=='documents'||teamAccess?.permissions?.includes('DOCUMENT_VIEW')));if(teamAccess?.permissions?.includes('TEAM_VIEW'))items.push(['team','Team',UsersRound]);return items},[dietPlanEnabled,teamAccess]);
-  const navigationItems=useMemo(()=>filterConsultantNavigation([...NAV,...professionNav]).filter(([id])=>(id!=='plans'||dietPlanEnabled)&&(id!=='referrals'||teamAccess?.permissions?.includes('REFERRAL_VIEW'))&&(id!=='progress-reports'||teamAccess?.permissions?.includes('REPORT_VIEW'))&&(id!=='documents'||teamAccess?.permissions?.includes('DOCUMENT_VIEW'))).concat(teamAccess?.permissions?.includes('TEAM_VIEW')?[['team','Team',UsersRound]]:[]),[dietPlanEnabled,professionNav,teamAccess]);
+  const visibleNav=useMemo(()=>{const items=filterExternalConsultantNavigation(NAV).filter(([id])=>(id!=='plans'||dietPlanEnabled)&&(id!=='referrals'||teamAccess?.permissions?.includes('REFERRAL_VIEW'))&&(id!=='progress-reports'||teamAccess?.permissions?.includes('REPORT_VIEW'))&&(id!=='forms'||teamAccess?.permissions?.includes('TEMPLATE_VIEW'))&&(id!=='documents'||teamAccess?.permissions?.includes('DOCUMENT_VIEW')));if(teamAccess?.permissions?.includes('TEAM_VIEW'))items.push(['team','Team',UsersRound]);return filterExternalConsultantNavigation(items)},[dietPlanEnabled,teamAccess]);
+  const navigationItems=useMemo(()=>filterExternalConsultantNavigation([...NAV,...professionNav]).filter(([id])=>(id!=='plans'||dietPlanEnabled)&&(id!=='referrals'||teamAccess?.permissions?.includes('REFERRAL_VIEW'))&&(id!=='progress-reports'||teamAccess?.permissions?.includes('REPORT_VIEW'))&&(id!=='documents'||teamAccess?.permissions?.includes('DOCUMENT_VIEW'))).concat(teamAccess?.permissions?.includes('TEAM_VIEW')?[['team','Team',UsersRound]]:[]).filter(([id])=>!EXTERNAL_CONSULTANT_HIDDEN_VIEWS.has(id)),[dietPlanEnabled,professionNav,teamAccess]);
   const pageTitle=selected?.displayName||navigationItems.find(item=>item[0]===view)?.[1]||'Workspace';
   const pageSubtitle=selected?'Client 360':view==='clients'?'Manage authorised clients and onboarding progress.':view==='communication'?'WhatsApp templates and communication activity.':view==='plans'?'Current and historical client Diet Plans.':view==='reports'?'Transient lab analysis for an authorised client.':practiceName;
   return <div className={`${externalWorkspaceClass} min-h-screen bg-[#f4f6f8] text-slate-950`}>
