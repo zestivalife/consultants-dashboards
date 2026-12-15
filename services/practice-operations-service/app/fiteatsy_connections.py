@@ -5,6 +5,7 @@ issued by Fiteatsy. A caller supplied user id is never treated as identity.
 """
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+import base64
 import hmac
 import json
 import secrets
@@ -21,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db import get_db
+from cryptography.fernet import Fernet
 
 PIN_ALPHABET = "0123456789"
 ALLOWED_SCOPES = {"PROFILE", "HEALTH_SUMMARY", "MEASUREMENTS", "BIOMARKERS", "DIET_PLANS", "APPOINTMENTS"}
@@ -63,7 +65,7 @@ def create_fiteatsy_delegation(connection, permission: str, purpose: str) -> str
 
 
 class InvitationCreate(BaseModel):
-    client_id: str | None = Field(default=None, max_length=120)
+    client_id: str = Field(min_length=1, max_length=120)
     expires_in_hours: int = Field(default=72, ge=1, le=168)
     scopes: list[str] = Field(default_factory=lambda: ["PROFILE", "HEALTH_SUMMARY", "DIET_PLANS", "APPOINTMENTS"])
 
@@ -178,6 +180,14 @@ def build_router(context_dependency, external_only, error):
             raise ValueError("Connection scopes are invalid")
         return sorted(scopes)
 
+    def protect_pin(pin: str) -> str:
+        secret = get_settings().private_notes_encryption_key.encode()
+        return Fernet(base64.urlsafe_b64encode(sha256(secret).digest())).encrypt(pin.encode()).decode()
+
+    def reveal_pin(value: str) -> str:
+        secret = get_settings().private_notes_encryption_key.encode()
+        return Fernet(base64.urlsafe_b64encode(sha256(secret).digest())).decrypt(value.encode()).decode()
+
     def fiteatsy_identity(request: Request, authorization: str | None):
         if not authorization or not authorization.startswith("Bearer "):
             return None, error(request, 401, "FITEATSY_IDENTITY_REQUIRED", "A verified Fiteatsy identity is required")
@@ -191,18 +201,26 @@ def build_router(context_dependency, external_only, error):
     async def create_invitation(request: Request, body: InvitationCreate, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
         denied = external_only(request, ctx) or enabled(request)
         if denied: return denied
+        assigned = (await db.execute(text("SELECT 1 FROM external_client_team_assignments WHERE tenant_id=:tenant AND user_id=:consultant AND client_id=:client AND ended_at IS NULL LIMIT 1"), {"tenant": ctx["tenant_id"], "consultant": ctx["user_id"], "client": body.client_id})).first()
+        if not assigned:
+            return error(request, 403, "CLIENT_ASSIGNMENT_REQUIRED", "Select an assigned verified client before sending a Connection PIN")
         try: scopes = clean_scopes(body.scopes)
         except ValueError as exc: return error(request, 422, "INVALID_CONNECTION_SCOPE", str(exc))
         settings = get_settings(); now = datetime.now(timezone.utc)
+        existing = (await db.execute(text("SELECT id::text,expires_at,requested_scopes FROM external_fiteatsy_connection_invitations WHERE tenant_id=:tenant AND consultant_id=:consultant AND intended_client_id=:client AND status='PENDING' AND expires_at>NOW() ORDER BY created_at DESC LIMIT 1"), {"tenant":ctx["tenant_id"],"consultant":ctx["user_id"],"client":body.client_id})).mappings().first()
+        if existing:
+            return response(request, {"invitation_id": existing["id"], "status": "PENDING", "expires_at": existing["expires_at"], "scopes": existing["requested_scopes"], "display_once": False}, 200)
         pin = None; invitation_id = None
         # Six numeric digits intentionally have a small keyspace. Let the
         # database's unique verifier constraint arbitrate concurrent issuers
         # and retry without ever exposing a colliding PIN.
         for _ in range(12):
             candidate = generate_connection_pin(); candidate_id = uuid4()
-            inserted = (await db.execute(text("""INSERT INTO external_fiteatsy_connection_invitations(id,tenant_id,consultant_id,intended_client_id,pin_verifier,pin_hint,status,attempt_count,max_attempts,expires_at,requested_scopes,created_at,updated_at)
-                VALUES(:id,:tenant,:consultant,:client,:verifier,:hint,'PENDING',0,8,:expires,CAST(:scopes AS JSONB),:now,:now)
-                ON CONFLICT(pin_verifier) DO NOTHING RETURNING id"""), {"id": candidate_id, "tenant": ctx["tenant_id"], "consultant": ctx["user_id"], "client": body.client_id, "verifier": pin_verifier(candidate, settings.external_fiteatsy_pin_pepper or ""), "hint": candidate[-2:], "expires": now + timedelta(hours=body.expires_in_hours), "scopes": json.dumps(scopes), "now": now})).scalar_one_or_none()
+            inserted = (await db.execute(text("""INSERT INTO external_fiteatsy_connection_invitations(id,tenant_id,consultant_id,intended_client_id,recipient_fiteatsy_user_id,encrypted_pin,pin_verifier,pin_hint,status,attempt_count,max_attempts,expires_at,requested_scopes,created_at,updated_at)
+                VALUES(:id,:tenant,:consultant,:client,:recipient,:encrypted,:verifier,:hint,'PENDING',0,8,:expires,CAST(:scopes AS JSONB),:now,:now)
+                ON CONFLICT(pin_verifier) DO NOTHING RETURNING id"""), {"id": candidate_id, "tenant": ctx["tenant_id"], "consultant": ctx["user_id"], "client": body.client_id, "recipient": body.client_id, "encrypted": protect_pin(candidate), "verifier": pin_verifier(candidate, settings.external_fiteatsy_pin_pepper or ""), "hint": candidate[-2:], "expires": now + timedelta(hours=body.expires_in_hours), "scopes": json.dumps(scopes), "now": now})).scalar_one_or_none()
+            if inserted:
+                await db.execute(text("UPDATE external_fiteatsy_connection_invitations SET recipient_fiteatsy_user_id=:recipient, encrypted_pin=:encrypted WHERE id=:id"), {"recipient": body.client_id, "encrypted": protect_pin(candidate), "id": inserted})
             if inserted:
                 pin = candidate; invitation_id = candidate_id
                 break
@@ -211,7 +229,7 @@ def build_router(context_dependency, external_only, error):
             return error(request, 503, "CONNECTION_PIN_UNAVAILABLE", "A unique Connection PIN could not be issued. Please retry.")
         await db.execute(text("INSERT INTO external_fiteatsy_connection_events(id,tenant_id,invitation_id,event_type,actor_type,actor_id,event_data,created_at) VALUES(:id,:tenant,:invitation,'INVITATION_CREATED','CONSULTANT',:actor,CAST(:data AS JSONB),:now)"), {"id": uuid4(), "tenant": ctx["tenant_id"], "invitation": invitation_id, "actor": ctx["user_id"], "data": json.dumps({"scopes": scopes}), "now": now})
         await db.commit()
-        return response(request, {"invitation_id": str(invitation_id), "connection_pin": pin, "expires_at": (now + timedelta(hours=body.expires_in_hours)).isoformat(), "scopes": scopes, "display_once": True}, 201)
+        return response(request, {"invitation_id": str(invitation_id), "status": "PENDING", "expires_at": (now + timedelta(hours=body.expires_in_hours)).isoformat(), "scopes": scopes, "display_once": False}, 201)
 
     @router.get("/api/v1/practice-operations/fiteatsy-connections")
     async def list_connections(request: Request, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
@@ -235,7 +253,7 @@ def build_router(context_dependency, external_only, error):
         denied = external_only(request, ctx) or enabled(request)
         if denied: return denied
         now = datetime.now(timezone.utc)
-        row = (await db.execute(text("UPDATE external_fiteatsy_connection_invitations SET status='REVOKED',updated_at=:now WHERE id=:id AND tenant_id=:tenant AND consultant_id=:consultant AND status='PENDING' RETURNING id"), {"id": invitation_id, "tenant": ctx["tenant_id"], "consultant": ctx["user_id"], "now": now})).first()
+        row = (await db.execute(text("UPDATE external_fiteatsy_connection_invitations SET status='REVOKED',encrypted_pin=NULL,updated_at=:now WHERE id=:id AND tenant_id=:tenant AND consultant_id=:consultant AND status='PENDING' RETURNING id"), {"id": invitation_id, "tenant": ctx["tenant_id"], "consultant": ctx["user_id"], "now": now})).first()
         if not row: return error(request, 404, "INVITATION_NOT_FOUND", "The pending invitation could not be found")
         await db.execute(text("INSERT INTO external_fiteatsy_connection_events(id,tenant_id,invitation_id,event_type,actor_type,actor_id,event_data,created_at) VALUES(:id,:tenant,:invitation,'INVITATION_REVOKED','CONSULTANT',:actor,CAST(:data AS JSONB),:now)"), {"id": uuid4(), "tenant": ctx["tenant_id"], "invitation": invitation_id, "actor": ctx["user_id"], "data": json.dumps({"reason": body.reason}), "now": now})
         await db.commit(); return response(request, {"invitation_id": invitation_id, "status": "REVOKED"})
@@ -334,7 +352,7 @@ def build_router(context_dependency, external_only, error):
         await db.execute(text("""INSERT INTO external_fiteatsy_connections(id,tenant_id,consultant_id,fiteatsy_user_id,consultant_client_id,state,consent_version,consented_scopes,programme_status,connected_at,updated_at)
             VALUES(:id,:tenant,:consultant,:user,:client,'ACTIVE',:version,CAST(:scopes AS JSONB),'NOT_ENROLLED',:now,:now)
             ON CONFLICT(tenant_id,consultant_id,fiteatsy_user_id) DO UPDATE SET state='ACTIVE',consent_version=EXCLUDED.consent_version,consented_scopes=EXCLUDED.consented_scopes,connected_at=EXCLUDED.connected_at,disconnected_at=NULL,updated_at=EXCLUDED.updated_at RETURNING id"""), {"id": connection_id, "tenant": invitation["tenant_id"], "consultant": invitation["consultant_id"], "user": identity["sub"], "client": invitation["intended_client_id"], "version": body.consent_version, "scopes": json.dumps(accepted), "now": now})
-        await db.execute(text("UPDATE external_fiteatsy_connection_invitations SET status='REDEEMED',redeemed_by_fiteatsy_user_id=:user,redemption_idempotency_key=CAST(:key AS UUID),redeemed_at=:now,updated_at=:now WHERE id=:id"), {"user": identity["sub"], "key": idempotency_key, "now": now, "id": invitation["id"]})
+        await db.execute(text("UPDATE external_fiteatsy_connection_invitations SET status='REDEEMED',encrypted_pin=NULL,redeemed_by_fiteatsy_user_id=:user,redemption_idempotency_key=CAST(:key AS UUID),redeemed_at=:now,updated_at=:now WHERE id=:id"), {"user": identity["sub"], "key": idempotency_key, "now": now, "id": invitation["id"]})
         actual = (await db.execute(text("SELECT id FROM external_fiteatsy_connections WHERE tenant_id=:tenant AND consultant_id=:consultant AND fiteatsy_user_id=:user"), {"tenant": invitation["tenant_id"], "consultant": invitation["consultant_id"], "user": identity["sub"]})).scalar_one()
         await db.execute(text("INSERT INTO external_fiteatsy_consents(id,connection_id,consent_version,scopes,decision,actor_fiteatsy_user_id,created_at) VALUES(:id,:connection,:version,CAST(:scopes AS JSONB),'GRANTED',:user,:now)"), {"id": uuid4(), "connection": actual, "version": body.consent_version, "scopes": json.dumps(accepted), "user": identity["sub"], "now": now})
         await db.commit(); return response(request, {"connection_id": str(actual), "state": "ACTIVE", "consented_scopes": accepted}, 201)
@@ -362,6 +380,21 @@ def build_router(context_dependency, external_only, error):
         for row in (await db.execute(text("SELECT id::text,tenant_id,consultant_id,state,consented_scopes,programme_status,connected_at,disconnected_at FROM external_fiteatsy_connections WHERE fiteatsy_user_id=:user ORDER BY connected_at DESC"), {"user": identity["sub"]})).mappings().all():
             item = dict(row); item["consultant"] = await consultant_projection(db, row["tenant_id"], row["consultant_id"], True); item.pop("tenant_id", None); item.pop("consultant_id", None); rows.append(item)
         return response(request, {"connections": rows})
+
+    @router.get("/api/v1/fiteatsy-connections/pending")
+    async def mobile_pending_invitation(request: Request, authorization: str | None = Header(None), db: AsyncSession=Depends(get_db)):
+        denied = enabled(request)
+        if denied: return denied
+        identity, denied = fiteatsy_identity(request, authorization)
+        if denied: return denied
+        now = datetime.now(timezone.utc)
+        row = (await db.execute(text("""SELECT id::text,encrypted_pin,pin_hint,status,expires_at,requested_scopes,consultant_id
+          FROM external_fiteatsy_connection_invitations
+          WHERE recipient_fiteatsy_user_id=:user AND status='PENDING' AND expires_at>:now
+          ORDER BY created_at DESC LIMIT 1"""), {"user": identity["sub"], "now": now})).mappings().first()
+        from fastapi.responses import JSONResponse
+        payload = {"invitation": None} if not row else {"invitation": {"id": row["id"], "pin": reveal_pin(row["encrypted_pin"]), "pin_hint": row["pin_hint"], "expires_at": row["expires_at"], "requested_scopes": row["requested_scopes"], "status": row["status"]}}
+        return JSONResponse(status_code=200, headers={"Cache-Control": "no-store, private"}, content=jsonable_encoder({"success": True, "data": payload, "error": None, "request_id": getattr(request.state, "correlation_id", None)}))
 
     @router.get("/api/v1/fiteatsy-connections/{connection_id}")
     async def mobile_connection_details(connection_id: str, request: Request, authorization: str | None = Header(None), db: AsyncSession=Depends(get_db)):
