@@ -341,6 +341,8 @@ def build_router(context_dependency, external_only, error):
         except ValueError as exc: return error(request, 422, "INVALID_CONNECTION_SCOPE", str(exc))
         verifier = pin_verifier(body.pin, get_settings().external_fiteatsy_pin_pepper or ""); now = datetime.now(timezone.utc)
         invitation = (await db.execute(text("SELECT * FROM external_fiteatsy_connection_invitations WHERE pin_verifier=:verifier FOR UPDATE"), {"verifier": verifier})).mappings().first()
+        if invitation and invitation.get("recipient_fiteatsy_user_id") and invitation["recipient_fiteatsy_user_id"] != identity["sub"]:
+            return error(request, 403, "CONNECTION_PIN_RECIPIENT_MISMATCH", "This Connection PIN was issued for another Fiteatsy account")
         if invitation and invitation["status"] == "REDEEMED" and idempotency_key and str(invitation.get("redemption_idempotency_key")) == idempotency_key and invitation["redeemed_by_fiteatsy_user_id"] == identity["sub"]:
             existing = (await db.execute(text("SELECT id::text,state,consented_scopes FROM external_fiteatsy_connections WHERE tenant_id=:tenant AND consultant_id=:consultant AND fiteatsy_user_id=:user"), {"tenant": invitation["tenant_id"], "consultant": invitation["consultant_id"], "user": identity["sub"]})).mappings().first()
             if existing: return response(request, dict(existing), 200)
@@ -361,10 +363,12 @@ def build_router(context_dependency, external_only, error):
     async def preview_invitation(request: Request, body: PinPreview, authorization: str | None = Header(None), db: AsyncSession=Depends(get_db)):
         denied = enabled(request)
         if denied: return denied
-        _, denied = fiteatsy_identity(request, authorization)
+        identity, denied = fiteatsy_identity(request, authorization)
         if denied: return denied
         verifier = pin_verifier(body.pin, get_settings().external_fiteatsy_pin_pepper or "")
-        row = (await db.execute(text("SELECT pin_hint,requested_scopes,expires_at,status,attempt_count,max_attempts,tenant_id,consultant_id FROM external_fiteatsy_connection_invitations WHERE pin_verifier=:verifier"), {"verifier": verifier})).mappings().first()
+        row = (await db.execute(text("SELECT pin_hint,requested_scopes,expires_at,status,attempt_count,max_attempts,tenant_id,consultant_id,recipient_fiteatsy_user_id FROM external_fiteatsy_connection_invitations WHERE pin_verifier=:verifier"), {"verifier": verifier})).mappings().first()
+        if row and row.get("recipient_fiteatsy_user_id") and row["recipient_fiteatsy_user_id"] != identity["sub"]:
+            return error(request, 403, "CONNECTION_PIN_RECIPIENT_MISMATCH", "This Connection PIN was issued for another Fiteatsy account")
         denied = pin_status_error(request, error, row, datetime.now(timezone.utc))
         if denied: return denied
         consultant = await consultant_projection(db, row["tenant_id"], row["consultant_id"])
