@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const client360 = readFileSync(new URL('../components/external/ExternalClient360.jsx', import.meta.url), 'utf8');
+
+test('Client 360 presentation optimisation stays at the rendering boundary', () => {
+  assert.match(client360, /client360-compact/);
+  assert.match(client360, /rounded-\[28px\].*p-2\.5/);
+  assert.match(client360, /data-testid="client360-navigation"/);
+  assert.match(client360, /ExternalMultiDietPlan/);
+  assert.match(client360, /ExternalHealthRecords/);
+  assert.match(client360, /ExternalProgressReports/);
+  assert.match(client360, /ExternalNutritionAssessment/);
+  assert.match(client360, /ExternalBiomarkerHistory/);
+  assert.match(client360, /onSaveDates/);
+});
