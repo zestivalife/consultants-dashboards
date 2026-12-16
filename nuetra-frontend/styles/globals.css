@@ -377,3 +377,47 @@ html {
     scroll-behavior: auto;
   }
 }
+
+/* Client 360 workspace density: presentation-only, scoped to the client shell. */
+[data-testid='client360-workspace'] > section:first-of-type {
+  margin-bottom: 0.75rem !important;
+  padding: 0.75rem 1rem !important;
+}
+
+[data-testid='client360-workspace'] > header {
+  border-radius: 1rem !important;
+}
+
+[data-testid='client360-workspace'] > header > div {
+  gap: 0.75rem !important;
+  padding: 0.75rem 1rem !important;
+}
+
+[data-testid='client360-workspace'] > header h2 {
+  margin-top: 0.5rem !important;
+  font-size: 1.5rem !important;
+  line-height: 1.2 !important;
+}
+
+[data-testid='client360-workspace'] > header .mt-6 {
+  margin-top: 0.75rem !important;
+}
+
+[data-testid='client360-workspace'] > header .mt-4 {
+  margin-top: 0.5rem !important;
+}
+
+[data-testid='client360-workspace'] [data-testid='client360-navigation'] {
+  margin-top: 0.5rem !important;
+  margin-bottom: 0.5rem !important;
+  gap: 0.375rem !important;
+}
+
+[data-testid='client360-workspace'] [data-testid='client360-navigation'] > nav {
+  border-radius: 0.75rem !important;
+  padding: 0.25rem !important;
+}
+
+[data-testid='client360-workspace'] [data-testid='client360-navigation'] > nav:first-of-type {
+  gap: 0.125rem !important;
+}
