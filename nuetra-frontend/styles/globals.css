@@ -453,6 +453,18 @@ html {
   box-shadow: var(--nuetra-glass-shadow);
 }
 
+/* Dashboard surfaces are selected by stable semantic landmarks, leaving
+   warnings, tables, forms and dialogs opaque and readable. */
+.nuetra-external-shell [aria-label='Practice summary'] > article,
+.nuetra-external-shell main > .space-y-7 > .grid > section,
+.nuetra-external-shell main > .space-y-7 > .grid > aside {
+  background: var(--nuetra-glass-surface);
+  border-color: var(--nuetra-glass-border);
+  box-shadow: var(--nuetra-glass-shadow);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
 .nuetra-external-shell .nuetra-sidebar-toggle {
   left: 210px;
 }
@@ -470,6 +482,23 @@ html {
   padding-left: 0.5rem;
   padding-right: 0.5rem;
   text-align: center;
+}
+
+.nuetra-sidebar-mark {
+  display: none;
+  margin: 0 auto;
+  height: 2rem;
+  width: 2rem;
+  place-items: center;
+  border: 1px solid rgba(147, 197, 253, 0.45);
+  border-radius: 0.75rem;
+  color: #dbeafe;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.nuetra-external-shell[data-sidebar-collapsed='true'] .nuetra-sidebar-mark {
+  display: grid;
 }
 
 .nuetra-external-shell[data-sidebar-collapsed='true'] > aside > .nuetra-sidebar-brand p,

@@ -13,6 +13,7 @@ test('external shell exposes an accessible collapsible desktop navigation', () =
   assert.match(workspace, /nuetra-sidebar-toggle/);
   assert.match(workspace, /aria-expanded=\{!sidebarCollapsed\}/);
   assert.match(workspace, /localStorage\.setItem\('nuetra\.external\.sidebar'/);
+  assert.match(workspace, /useState\(\(\)=>\{if\(typeof window==='undefined'\)/);
   assert.match(workspace, /lg:pl-\[72px\]/);
   assert.match(workspace, /aria-label=\{label\}/);
 });
@@ -23,6 +24,7 @@ test('external shell keeps mobile navigation and ambient motion safeguards scope
   assert.match(styles, /prefers-reduced-motion/);
   assert.match(styles, /max-width: 1023px/);
   assert.match(styles, /nuetra-glass-surface/);
+  assert.match(styles, /Practice summary.*backdrop-filter/s);
   assert.match(workspace, /nuetra-glass-surface sticky/);
 });
 
