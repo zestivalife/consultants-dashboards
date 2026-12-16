@@ -445,8 +445,10 @@ html {
   animation: nuetra-ambient-drift 36s ease-in-out infinite alternate;
 }
 
-.nuetra-external-shell .rounded-3xl,
-.nuetra-external-shell [class~='rounded-[28px]'] {
+.nuetra-external-shell .nuetra-glass-surface {
+  background: var(--nuetra-glass-surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-color: var(--nuetra-glass-border);
   box-shadow: var(--nuetra-glass-shadow);
 }
@@ -461,6 +463,23 @@ html {
 
 .nuetra-external-shell[data-sidebar-collapsed='true'] > aside {
   width: 72px;
+}
+
+.nuetra-external-shell[data-sidebar-collapsed='true'] > aside > .nuetra-sidebar-brand,
+.nuetra-external-shell[data-sidebar-collapsed='true'] > aside > .nuetra-sidebar-footer {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+  text-align: center;
+}
+
+.nuetra-external-shell[data-sidebar-collapsed='true'] > aside > .nuetra-sidebar-brand p,
+.nuetra-external-shell[data-sidebar-collapsed='true'] > aside > .nuetra-sidebar-brand h1,
+.nuetra-external-shell[data-sidebar-collapsed='true'] > aside > .nuetra-sidebar-footer p {
+  overflow: hidden;
+  width: 0;
+  height: 0;
+  margin: 0;
+  font-size: 0;
 }
 
 .nuetra-external-shell[data-sidebar-collapsed='true'] > aside > nav > button {

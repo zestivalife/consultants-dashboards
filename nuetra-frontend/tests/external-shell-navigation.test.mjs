@@ -23,4 +23,10 @@ test('external shell keeps mobile navigation and ambient motion safeguards scope
   assert.match(styles, /prefers-reduced-motion/);
   assert.match(styles, /max-width: 1023px/);
   assert.match(styles, /nuetra-glass-surface/);
+  assert.match(workspace, /nuetra-glass-surface sticky/);
+});
+
+test('glass treatment is explicit and does not blanket clinical surfaces', () => {
+  assert.match(workspace, /nuetra-glass-surface.*rounded-\[28px\]/s);
+  assert.doesNotMatch(styles, /\.nuetra-external-shell \.rounded-3xl/);
 });
