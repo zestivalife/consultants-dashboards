@@ -421,3 +421,77 @@ html {
 [data-testid='client360-workspace'] [data-testid='client360-navigation'] > nav:first-of-type {
   gap: 0.125rem !important;
 }
+
+/* External Consultant shell tokens and responsive sidebar presentation. */
+.nuetra-external-shell {
+  --nuetra-glass-surface: rgba(255, 255, 255, 0.78);
+  --nuetra-glass-border: rgba(255, 255, 255, 0.75);
+  --nuetra-glass-shadow: 0 8px 30px rgba(45, 55, 80, 0.055);
+  position: relative;
+  isolation: isolate;
+  background: rgba(255, 255, 255, 0.68) !important;
+}
+
+.nuetra-external-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(237, 231, 250, 0.72), transparent 34%),
+    radial-gradient(circle at 88% 14%, rgba(229, 240, 255, 0.7), transparent 32%),
+    radial-gradient(circle at 70% 88%, rgba(231, 245, 239, 0.58), transparent 35%);
+  animation: nuetra-ambient-drift 36s ease-in-out infinite alternate;
+}
+
+.nuetra-external-shell .rounded-3xl,
+.nuetra-external-shell [class~='rounded-[28px]'] {
+  border-color: var(--nuetra-glass-border);
+  box-shadow: var(--nuetra-glass-shadow);
+}
+
+.nuetra-external-shell .nuetra-sidebar-toggle {
+  left: 210px;
+}
+
+.nuetra-external-shell[data-sidebar-collapsed='true'] .nuetra-sidebar-toggle {
+  left: 58px;
+}
+
+.nuetra-external-shell[data-sidebar-collapsed='true'] > aside {
+  width: 72px;
+}
+
+.nuetra-external-shell[data-sidebar-collapsed='true'] > aside > nav > button {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+  font-size: 0;
+}
+
+.nuetra-external-shell[data-sidebar-collapsed='true'] > aside > nav > p {
+  height: 0;
+  overflow: hidden;
+  padding: 0;
+  font-size: 0;
+}
+
+.nuetra-external-shell .nuetra-sidebar-toggle:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+@keyframes nuetra-ambient-drift {
+  from { background-position: 0% 0%, 100% 0%, 70% 100%; }
+  to { background-position: 4% 3%, 96% 5%, 66% 96%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nuetra-external-shell::before { animation: none; }
+}
+
+@media (max-width: 1023px) {
+  .nuetra-external-shell::before { position: absolute; min-height: 100%; }
+  .nuetra-external-shell .nuetra-sidebar-toggle { display: none; }
+}
