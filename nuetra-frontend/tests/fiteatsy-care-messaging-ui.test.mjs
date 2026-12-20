@@ -12,11 +12,14 @@ test('Client 360 exposes governed Fiteatsy Care messaging only for an authorised
   assert.match(client360, /onOpenHealthContext=\{\(\)=>setActive\('Health Profile'\)\}/);
 });
 
-test('professional Care replies retain the Unicode-aware short-text boundary and do not synthesize health content', () => {
+test('professional Care messages can initiate evidence-linked communication without consuming the client quota', () => {
   const component = read('components/external/FiteatsyCareMessages.jsx');
   assert.match(component, /Array\.from\(value\)\.length/);
-  assert.match(component, /charCount\(body\)\s*>\s*160/);
-  assert.match(component, /maxLength=\{320\}/);
+  assert.match(component, /charCount\(body\)\s*>\s*4000/);
+  assert.match(component, /maxLength=\{4000\}/);
+  assert.match(component, /getFiteatsyCareMessageTemplates/);
+  assert.match(component, /getFiteatsyCareEvidence/);
+  assert.match(component, /evidence_references/);
   assert.match(component, /reference\.kind\.replaceAll/);
   assert.doesNotMatch(component, /healthScore|calculate|diagnos/i);
 });
@@ -26,4 +29,6 @@ test('practice API functions use the existing authenticated practice gateway end
   assert.match(api, /getFiteatsyCareMessages\(id\).*request\(`\/fiteatsy-connections/);
   assert.match(api, /sendFiteatsyCareMessage\(id,payload\).*method:'POST'/);
   assert.match(api, /markFiteatsyCareMessagesRead\(id\).*method:'POST'/);
+  assert.match(api, /getFiteatsyCareMessageTemplates\(id\).*care-message-templates/);
+  assert.match(api, /getFiteatsyCareEvidence\(id\).*care-evidence/);
 });

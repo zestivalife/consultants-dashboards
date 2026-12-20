@@ -113,8 +113,16 @@ async def test_care_messages_enforce_connection_scope_unicode_quota_idempotency_
         professional = await client.get(f"/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-messages", headers=professional_headers())
         assert professional.status_code == 200, professional.text
         assert len(professional.json()["data"]["messages"]) == 4
-        consultant_reply = await client.post(f"/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-messages", headers=professional_headers(), json={"text": "Thank you. I have received your message."})
+        consultant_text = "Thank you. I have received your message. " + ("x" * 400)
+        consultant_reply = await client.post(
+            f"/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-messages",
+            headers={**professional_headers(), "Idempotency-Key": str(uuid4())},
+            json={"text": consultant_text, "template_id": "CARE_CONSULTANT_FOLLOW_UP_V1", "evidence_references": []},
+        )
         assert consultant_reply.status_code == 201, consultant_reply.text
+        consultant_data = consultant_reply.json()["data"]
+        assert consultant_data["client_quota"]["used"] == 4
+        assert any(message["body"] == consultant_text and message["template_id"] == "CARE_CONSULTANT_FOLLOW_UP_V1" for message in consultant_data["messages"])
         reread = await client.post(f"/api/v1/fiteatsy-connections/{connection_id}/care-messages/read", headers=mobile_headers)
         assert reread.status_code == 200, reread.text
 
