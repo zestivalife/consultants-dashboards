@@ -24,6 +24,7 @@ import {canonicaliseWhatsAppPhone} from '../../lib/whatsappLaunch.mjs';
 import ExternalClientProfileEnhancements from './ExternalClientProfileEnhancements';
 import ExternalNutritionAssessment from './ExternalNutritionAssessment';
 import {hasAuthorizedHealthConnection, projectConnectedClient360, projectDirectoryClient360} from '../../lib/connectedClient360.mjs';
+import { FiteatsyCareMessages } from './FiteatsyCareMessages';
 
 const professionIntakeCodes=new Set(['DIABETES_EDUCATOR','PSYCHOLOGIST','WELLNESS_CONSULTANT','HEALTH_COACH','BEHAVIOURAL_THERAPIST','OCCUPATIONAL_THERAPIST','PHYSIOTHERAPIST','MENTAL_WELLNESS_THERAPIST']);
 
@@ -130,6 +131,7 @@ export function ExternalClient360({ client, onBack, onStatus, initialTab='Overvi
       </div>
       {active === 'Overview' && shareUrl && <button onClick={openOnboardingWhatsApp} className="mb-4 min-h-11 rounded-xl border border-emerald-300 bg-emerald-50 px-4 text-sm font-semibold text-emerald-800">Share onboarding link via WhatsApp</button>}
       {active === 'Overview' && <ClientCommandCentre data={data} client={client} overview={overview} biomarkers={biomarkers} invitation={invitation} shareUrl={shareUrl} timeline={mergedTimeline} showNutritionWorkspace={capabilityState.dietPlan} onEdit={edit} onTab={setActive} onInvite={issueInvitation} onRevoke={revokeInvitation}/>}
+      {active === 'Overview' && hasAuthorizedHealthConnection(client) && <div className="mt-4"><FiteatsyCareMessages connectionId={client.connectionId} onOpenHealthContext={()=>setActive('Health Profile')}/></div>}
       {active === 'Overview' && !usesProfessionWorkspace && <div className="mt-4"><ClientPackagePanel clientId={client.id}/></div>}
       {active === 'Care Team' && <ClientCareTeam clientId={client.id}/>}
       {active === 'Referrals' && <ExternalReferrals clients={[client]} clientId={client.id}/>}

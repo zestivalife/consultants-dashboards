@@ -9,7 +9,7 @@ import hmac
 import json
 import secrets
 import httpx
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import jwt
 from fastapi import APIRouter, Depends, Header, Request
@@ -161,6 +161,23 @@ class AppointmentPublication(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=120)
 
 
+class CareEvidenceReference(BaseModel):
+    id: str = Field(min_length=3, max_length=200)
+    kind: str = Field(min_length=2, max_length=40)
+    scope: str = Field(pattern="^(HEALTH_SUMMARY|MEASUREMENTS|BIOMARKERS|DIET_PLANS|PROFILE)$")
+
+
+class CareClientMessage(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    character_count: int = Field(ge=1, le=160)
+    character_count_method: str = Field(pattern="^UNICODE_CODE_POINTS_V1$")
+    evidence_references: list[CareEvidenceReference] = Field(default_factory=list, max_length=5)
+
+
+class CareConsultantMessage(BaseModel):
+    text: str = Field(min_length=1, max_length=160)
+
+
 def build_router(context_dependency, external_only, error):
     router = APIRouter()
 
@@ -186,6 +203,89 @@ def build_router(context_dependency, external_only, error):
             return decode_fiteatsy_identity(authorization[7:], settings.external_fiteatsy_inbound_public_key or "", settings.external_fiteatsy_inbound_issuer, settings.external_fiteatsy_inbound_audience), None
         except jwt.PyJWTError:
             return None, error(request, 401, "FITEATSY_IDENTITY_INVALID", "The Fiteatsy identity assertion is invalid or expired")
+
+    def normalize_care_text(value: str) -> str:
+        text_value = value.strip()
+        # Python's len() counts Unicode code points. The mobile gateway uses
+        # Array.from(text).length, giving the same documented contract.
+        if not text_value or len(text_value) > 160:
+            raise ValueError("Care messages must contain 1 to 160 Unicode characters")
+        return text_value
+
+    async def active_mobile_connection(connection_id: str, identity: dict, db: AsyncSession):
+        return (await db.execute(text("""SELECT id::text,tenant_id,consultant_id,fiteatsy_user_id,consented_scopes
+          FROM external_fiteatsy_connections
+          WHERE id=:id AND fiteatsy_user_id=:user AND state='ACTIVE'"""), {
+            "id": connection_id, "user": identity["sub"]
+        })).mappings().first()
+
+    async def ensure_care_conversation(connection, db: AsyncSession):
+        now = datetime.now(timezone.utc)
+        row = (await db.execute(text("""INSERT INTO external_fiteatsy_care_conversations(
+          id,connection_id,tenant_id,consultant_id,fiteatsy_user_id,status,created_at,updated_at)
+          VALUES(:id,:connection,:tenant,:consultant,:user,'OPEN',:now,:now)
+          ON CONFLICT(connection_id) DO UPDATE SET updated_at=EXCLUDED.updated_at
+          RETURNING id::text"""), {
+            "id": uuid4(), "connection": connection["id"], "tenant": connection["tenant_id"],
+            "consultant": connection["consultant_id"], "user": connection["fiteatsy_user_id"], "now": now
+        })).mappings().one()
+        return row["id"]
+
+    def care_message_projection(row):
+        item = dict(row)
+        references = item.get("evidence_references") or []
+        if isinstance(references, str):
+            try:
+                references = json.loads(references)
+            except ValueError:
+                references = []
+        return {
+            "id": str(item["id"]), "sender_type": item["sender_type"], "body": item["body"],
+            "character_count": int(item["character_count"]), "evidence_references": references,
+            "status": item["status"], "sent_at": item["sent_at"], "read_at": item.get("read_at")
+        }
+
+    async def care_message_bundle(connection, db: AsyncSession, reader_type: str):
+        now = datetime.now(timezone.utc)
+        quota = (await db.execute(text("""SELECT message_count FROM external_fiteatsy_care_daily_quota
+          WHERE fiteatsy_user_id=:user AND calendar_day=:day"""), {
+            "user": connection["fiteatsy_user_id"], "day": now.date()
+        })).scalar_one_or_none()
+        client_quota = {"limit": 4, "used": int(quota or 0), "remaining": 4-int(quota or 0), "day": now.date().isoformat()}
+        conversation = (await db.execute(text("""SELECT id::text FROM external_fiteatsy_care_conversations
+          WHERE connection_id=:connection"""), {"connection": connection["id"]})).mappings().first()
+        if not conversation:
+            return {"conversation_id": None, "messages": [], "unread_count": 0, "client_quota": client_quota}
+        rows = (await db.execute(text("""SELECT id::text,sender_type,body,character_count,evidence_references,status,sent_at,read_at
+          FROM external_fiteatsy_care_messages WHERE conversation_id=:conversation ORDER BY sent_at ASC"""), {
+            "conversation": conversation["id"]
+        })).mappings().all()
+        return {
+            "conversation_id": conversation["id"],
+            "messages": [care_message_projection(row) for row in rows],
+            "unread_count": sum(1 for row in rows if row["sender_type"] != reader_type and row["read_at"] is None),
+            "client_quota": client_quota
+        }
+
+    async def mark_care_messages_read(connection, actor_type: str, actor_id: str, db: AsyncSession):
+        now = datetime.now(timezone.utc)
+        rows = (await db.execute(text("""UPDATE external_fiteatsy_care_messages m
+          SET status='READ',read_at=:now
+          FROM external_fiteatsy_care_conversations c
+          WHERE m.conversation_id=c.id AND c.connection_id=:connection
+            AND m.sender_type<>:actor_type AND m.read_at IS NULL
+          RETURNING m.id,m.tenant_id,m.connection_id"""), {
+            "now": now, "connection": connection["id"], "actor_type": actor_type
+        })).mappings().all()
+        for row in rows:
+            await db.execute(text("""INSERT INTO external_fiteatsy_care_message_events(
+              id,message_id,connection_id,tenant_id,event_type,actor_type,actor_id,event_data,created_at)
+              VALUES(:id,:message,:connection,:tenant,'MESSAGE_READ',:actor_type,:actor,CAST(:data AS JSONB),:now)"""), {
+                "id": uuid4(), "message": row["id"], "connection": row["connection_id"], "tenant": row["tenant_id"],
+                "actor_type": actor_type, "actor": actor_id, "data": json.dumps({}), "now": now
+            })
+        await db.commit()
+        return len(rows)
 
     @router.post("/api/v1/practice-operations/fiteatsy-connections/invitations")
     async def create_invitation(request: Request, body: InvitationCreate, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
@@ -429,6 +529,122 @@ def build_router(context_dependency, external_only, error):
         row = (await db.execute(text("UPDATE external_fiteatsy_connections SET state='DISCONNECTED',disconnected_at=:now,updated_at=:now WHERE id=:id AND fiteatsy_user_id=:user AND state='ACTIVE' RETURNING id"), {"id": connection_id, "user": identity["sub"], "now": datetime.now(timezone.utc)})).first()
         if not row: return error(request, 404, "CONNECTION_NOT_FOUND", "The active consultant connection could not be found")
         await db.commit(); return response(request, {"connection_id": connection_id, "state": "DISCONNECTED"})
+
+    @router.get("/api/v1/fiteatsy-connections/{connection_id}/care-messages")
+    async def mobile_care_messages(connection_id: str, request: Request, authorization: str | None = Header(None), db: AsyncSession=Depends(get_db)):
+        denied = enabled(request)
+        if denied: return denied
+        identity, denied = fiteatsy_identity(request, authorization)
+        if denied: return denied
+        connection = await active_mobile_connection(connection_id, identity, db)
+        if not connection: return error(request, 404, "CONNECTION_NOT_FOUND", "An active Fiteatsy connection could not be found")
+        return response(request, await care_message_bundle(connection, db, "CLIENT"))
+
+    @router.post("/api/v1/fiteatsy-connections/{connection_id}/care-messages")
+    async def send_mobile_care_message(connection_id: str, request: Request, body: CareClientMessage, authorization: str | None = Header(None), idempotency_key: str | None = Header(None), db: AsyncSession=Depends(get_db)):
+        denied = enabled(request)
+        if denied: return denied
+        identity, denied = fiteatsy_identity(request, authorization)
+        if denied: return denied
+        try:
+            text_value = normalize_care_text(body.text)
+            if body.character_count != len(text_value): raise ValueError("Care message character count does not match the submitted text")
+            idempotency_uuid = UUID(idempotency_key or "")
+        except ValueError as exc:
+            return error(request, 422, "INVALID_CARE_MESSAGE", str(exc))
+        connection = await active_mobile_connection(connection_id, identity, db)
+        if not connection: return error(request, 404, "CONNECTION_NOT_FOUND", "An active Fiteatsy connection could not be found")
+        allowed_scopes = set(connection["consented_scopes"] or [])
+        if any(reference.scope not in allowed_scopes for reference in body.evidence_references):
+            return error(request, 403, "CARE_EVIDENCE_SCOPE_NOT_AUTHORIZED", "A selected Care reference is not covered by this active connection")
+        # This lock serialises the identity's quota and idempotency evaluation
+        # across devices and all active consultant conversations.
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"fiteatsy-care:{identity['sub']}"})
+        existing = (await db.execute(text("""SELECT id::text,sender_type,body,character_count,evidence_references,status,sent_at,read_at
+          FROM external_fiteatsy_care_messages WHERE fiteatsy_user_id=:user AND idempotency_key=:key"""), {
+            "user": identity["sub"], "key": idempotency_uuid
+        })).mappings().first()
+        if existing:
+            await db.commit()
+            return response(request, await care_message_bundle(connection, db, "CLIENT"))
+        now = datetime.now(timezone.utc)
+        quota = (await db.execute(text("""INSERT INTO external_fiteatsy_care_daily_quota(fiteatsy_user_id,calendar_day,message_count,updated_at)
+          VALUES(:user,:day,1,:now)
+          ON CONFLICT(fiteatsy_user_id,calendar_day) DO UPDATE SET message_count=external_fiteatsy_care_daily_quota.message_count+1,updated_at=EXCLUDED.updated_at
+          WHERE external_fiteatsy_care_daily_quota.message_count < 4
+          RETURNING message_count"""), {"user": identity["sub"], "day": now.date(), "now": now})).scalar_one_or_none()
+        if quota is None:
+            await db.rollback()
+            return error(request, 429, "CARE_MESSAGE_DAILY_LIMIT_REACHED", "You can send up to four Care messages per calendar day")
+        conversation_id = await ensure_care_conversation(connection, db)
+        references = [{"id": item.id, "kind": item.kind, "scope": item.scope} for item in body.evidence_references]
+        row = (await db.execute(text("""INSERT INTO external_fiteatsy_care_messages(
+          id,conversation_id,connection_id,tenant_id,fiteatsy_user_id,sender_type,sender_id,body,character_count,character_count_method,evidence_references,idempotency_key,status,sent_at)
+          VALUES(:id,:conversation,:connection,:tenant,:user,'CLIENT',:user,:body,:count,'UNICODE_CODE_POINTS_V1',CAST(:references AS JSONB),:key,'SENT',:now)
+          RETURNING id::text,sender_type,body,character_count,evidence_references,status,sent_at,read_at"""), {
+            "id": uuid4(), "conversation": conversation_id, "connection": connection["id"], "tenant": connection["tenant_id"], "user": identity["sub"],
+            "body": text_value, "count": len(text_value), "references": json.dumps(references), "key": idempotency_uuid, "now": now
+        })).mappings().one()
+        await db.execute(text("""INSERT INTO external_fiteatsy_care_message_events(
+          id,message_id,connection_id,tenant_id,event_type,actor_type,actor_id,event_data,created_at)
+          VALUES(:id,:message,:connection,:tenant,'MESSAGE_PERSISTED','CLIENT',:actor,CAST(:data AS JSONB),:now)"""), {
+            "id": uuid4(), "message": row["id"], "connection": connection["id"], "tenant": connection["tenant_id"], "actor": identity["sub"],
+            "data": json.dumps({"evidence_reference_count": len(references), "character_count": len(text_value)}), "now": now
+        })
+        await db.commit()
+        return response(request, await care_message_bundle(connection, db, "CLIENT"), 201)
+
+    @router.post("/api/v1/fiteatsy-connections/{connection_id}/care-messages/read")
+    async def read_mobile_care_messages(connection_id: str, request: Request, authorization: str | None = Header(None), db: AsyncSession=Depends(get_db)):
+        denied = enabled(request)
+        if denied: return denied
+        identity, denied = fiteatsy_identity(request, authorization)
+        if denied: return denied
+        connection = await active_mobile_connection(connection_id, identity, db)
+        if not connection: return error(request, 404, "CONNECTION_NOT_FOUND", "An active Fiteatsy connection could not be found")
+        return response(request, {"marked_read": await mark_care_messages_read(connection, "CLIENT", identity["sub"], db)})
+
+    @router.get("/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-messages")
+    async def professional_care_messages(connection_id: str, request: Request, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
+        denied = external_only(request, ctx) or enabled(request)
+        if denied: return denied
+        connection = await active_health_connection(connection_id, ctx, db)
+        if not connection: return error(request, 404, "CONNECTION_NOT_FOUND", "An active Fiteatsy connection could not be found")
+        return response(request, await care_message_bundle(connection, db, "CONSULTANT"))
+
+    @router.post("/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-messages")
+    async def send_professional_care_message(connection_id: str, request: Request, body: CareConsultantMessage, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
+        denied = external_only(request, ctx) or enabled(request)
+        if denied: return denied
+        try:
+            text_value = normalize_care_text(body.text)
+        except ValueError as exc:
+            return error(request, 422, "INVALID_CARE_MESSAGE", str(exc))
+        connection = await active_health_connection(connection_id, ctx, db)
+        if not connection: return error(request, 404, "CONNECTION_NOT_FOUND", "An active Fiteatsy connection could not be found")
+        now = datetime.now(timezone.utc)
+        conversation_id = await ensure_care_conversation(connection, db)
+        row = (await db.execute(text("""INSERT INTO external_fiteatsy_care_messages(
+          id,conversation_id,connection_id,tenant_id,fiteatsy_user_id,sender_type,sender_id,body,character_count,character_count_method,evidence_references,status,sent_at)
+          VALUES(:id,:conversation,:connection,:tenant,:user,'CONSULTANT',:sender,:body,:count,'UNICODE_CODE_POINTS_V1','[]'::jsonb,'SENT',:now)
+          RETURNING id::text,sender_type,body,character_count,evidence_references,status,sent_at,read_at"""), {
+            "id": uuid4(), "conversation": conversation_id, "connection": connection["id"], "tenant": connection["tenant_id"], "user": connection["fiteatsy_user_id"], "sender": ctx["user_id"], "body": text_value, "count": len(text_value), "now": now
+        })).mappings().one()
+        await db.execute(text("""INSERT INTO external_fiteatsy_care_message_events(
+          id,message_id,connection_id,tenant_id,event_type,actor_type,actor_id,event_data,created_at)
+          VALUES(:id,:message,:connection,:tenant,'MESSAGE_PERSISTED','CONSULTANT',:actor,CAST(:data AS JSONB),:now)"""), {
+            "id": uuid4(), "message": row["id"], "connection": connection["id"], "tenant": connection["tenant_id"], "actor": ctx["user_id"], "data": json.dumps({"evidence_reference_count": 0, "character_count": len(text_value)}), "now": now
+        })
+        await db.commit()
+        return response(request, await care_message_bundle(connection, db, "CONSULTANT"), 201)
+
+    @router.post("/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-messages/read")
+    async def read_professional_care_messages(connection_id: str, request: Request, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
+        denied = external_only(request, ctx) or enabled(request)
+        if denied: return denied
+        connection = await active_health_connection(connection_id, ctx, db)
+        if not connection: return error(request, 404, "CONNECTION_NOT_FOUND", "An active Fiteatsy connection could not be found")
+        return response(request, {"marked_read": await mark_care_messages_read(connection, "CONSULTANT", ctx["user_id"], db)})
 
     @router.post("/api/v1/practice-operations/fiteatsy-connections/{connection_id}/diet-plans")
     async def publish_plan(connection_id: str, request: Request, body: PlanPublication, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
