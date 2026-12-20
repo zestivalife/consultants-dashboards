@@ -22,12 +22,13 @@ import {correctExternalClientMeasurement,createExternalClientMeasurements,create
 import { client360CapabilityState, connectedClient360Configuration, resolveClient360Navigation } from '../../lib/client360Capabilities.mjs';
 import { assertCurrentClientBinding } from '../../lib/clientDietChartBinding.mjs';
 import {composeExternalClientProfile,formatDateOnlyDDMMYYYY} from '../../lib/externalClientProfile.mjs';
-import {loadAuthorizedClient360,reconcileAuthorizedMeasurements} from '../../lib/connectedClient360.mjs';
+import {hasAuthorizedHealthConnection,loadAuthorizedClient360,reconcileAuthorizedMeasurements} from '../../lib/connectedClient360.mjs';
 import {canonicalPhoneDisplay} from '../../lib/externalIntakeCorrections.mjs';
 import {canonicaliseWhatsAppPhone} from '../../lib/whatsappLaunch.mjs';
 import ExternalClientProfileEnhancements from './ExternalClientProfileEnhancements';
 import ExternalNutritionAssessment from './ExternalNutritionAssessment';
 import { groupClient360Priorities } from '../../lib/client360OverviewModel.mjs';
+import { FiteatsyCareMessages } from './FiteatsyCareMessages';
 
 const professionIntakeCodes=new Set(['DIABETES_EDUCATOR','PSYCHOLOGIST','WELLNESS_CONSULTANT','HEALTH_COACH','BEHAVIOURAL_THERAPIST','OCCUPATIONAL_THERAPIST','PHYSIOTHERAPIST','MENTAL_WELLNESS_THERAPIST']);
 
@@ -94,6 +95,7 @@ export function ExternalClient360({ client, practiceName, onBack, onStatus, init
   }, [active, client.id, reportProcessingPending]);
   const dietWarnings=overview?.dietPlanWarnings||[];
   const refreshCore=async()=>{const result=await loadAuthorizedClient360(client,getFiteatsyConnectionHealthContext);setBaseData(result);return result;};
+  const refreshCore=async()=>{const result=await loadAuthorizedClient360(client,getFiteatsyConnectionHealthContext);setBaseData(result);return result;};
   const saveProfileEnrichment=async values=>{const next=await updateExternalClientProfileEnrichment(client.id,{expected_version:profileEnrichment.version||0,values});setProfileEnrichment(next);await refreshCore();return next;};
   const addMeasurements=async values=>{const next=await createExternalClientMeasurements(client.id,values);setMeasurementData(next);await refreshCore();return next;};
   const correctMeasurement=async(measurementId,values)=>{const next=await correctExternalClientMeasurement(client.id,measurementId,values);setMeasurementData(next);return next;};
@@ -136,6 +138,7 @@ export function ExternalClient360({ client, practiceName, onBack, onStatus, init
       {activeSection.id === 'care' && capabilityState.dietPlanEntitlementRequired && <section role="note" data-testid="diet-plan-unavailable" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950"><h3 className="font-semibold">Diet Chart entitlement required</h3><p className="mt-2 text-sm text-amber-900">{friendly(professionConfig?.profession || 'OTHER')} can use Diet Chart authoring only when an administrator explicitly enables it for this practice.</p><p className="mt-2 text-xs text-amber-800">Client consent and directory visibility do not grant authoring authority. Ask a practice administrator to review the Diet Chart entitlement.</p></section>}
       {active === 'Overview' && shareUrl && <button onClick={openOnboardingWhatsApp} className="mb-4 min-h-11 rounded-xl border border-emerald-300 bg-emerald-50 px-4 text-sm font-semibold text-emerald-800">Share onboarding link via WhatsApp</button>}
       {active === 'Overview' && <div data-testid="client360-overview"><CompactOverview data={data} client={client} overview={overview} biomarkers={biomarkers} invitation={invitation} shareUrl={shareUrl} timeline={mergedTimeline} showNutritionWorkspace={capabilityState.dietPlan} onTab={setActive} onInvite={issueInvitation} onRevoke={revokeInvitation}/></div>}
+      {active === 'Overview' && hasAuthorizedHealthConnection(client) && <div className="mt-4"><FiteatsyCareMessages connectionId={client.connectionId} onOpenHealthContext={()=>setActive('Health Profile')}/></div>}
       {active === 'Overview' && !usesProfessionWorkspace && <div className="mt-4"><ClientPackagePanel clientId={client.id}/></div>}
       {active === 'Care Team' && <ClientCareTeam clientId={client.id}/>}
       {active === 'Referrals' && <ExternalReferrals clients={[client]} clientId={client.id}/>}

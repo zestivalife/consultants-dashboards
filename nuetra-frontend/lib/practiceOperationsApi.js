@@ -59,6 +59,11 @@ export function createFiteatsyConnectionInvitation(payload){return request('/fit
 export function revokeFiteatsyConnectionInvitation(id,reason='Replaced by consultant'){return request(`/fiteatsy-connections/invitations/${encodeURIComponent(id)}/revoke`,{method:'POST',body:JSON.stringify({reason})});}
 export function revokeFiteatsyConnection(id,reason='Revoked by consultant'){return request(`/fiteatsy-connections/${encodeURIComponent(id)}/revoke`,{method:'POST',body:JSON.stringify({reason})});}
 export function getFiteatsyConnectionHealthContext(id){return request(`/fiteatsy-connections/${encodeURIComponent(id)}/health-context`);}
+export function getFiteatsyCareMessages(id,{limit,before}={}){const query=new URLSearchParams();if(limit!=null)query.set('limit',String(limit));if(before)query.set('before',before);const suffix=query.toString()?`?${query.toString()}`:'';return request(`/fiteatsy-connections/${encodeURIComponent(id)}/care-messages${suffix}`);}
+export function sendFiteatsyCareMessage(id,payload){return request(`/fiteatsy-connections/${encodeURIComponent(id)}/care-messages`,{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(payload)});}
+export function markFiteatsyCareMessagesRead(id){return request(`/fiteatsy-connections/${encodeURIComponent(id)}/care-messages/read`,{method:'POST'});}
+export function getFiteatsyCareMessageTemplates(id){return request(`/fiteatsy-connections/${encodeURIComponent(id)}/care-message-templates`);}
+export function getFiteatsyCareEvidence(id){return request(`/fiteatsy-connections/${encodeURIComponent(id)}/care-evidence`);}
 export async function downloadFiteatsyConnectionReport(id,reportId){
   const path=`/fiteatsy-connections/${encodeURIComponent(id)}/reports/${encodeURIComponent(reportId)}/file`;
   const send=token=>fetch(`${BASE}${path}`,{credentials:'include',headers:{...(token?{'X-Nuetra-Authorization':`Bearer ${token}`}:{})}});

@@ -122,7 +122,7 @@ jobs:
         env:
           DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/zestiva_practice_ci
           INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/zestiva_practice_ci
-        run: python -m pytest -q tests/test_client_directory_postgres_integration.py tests/test_diet_plan_postgres_lifecycle.py
+        run: python -m pytest -q tests/test_client_directory_postgres_integration.py tests/test_diet_plan_postgres_lifecycle.py tests/test_fiteatsy_care_messaging.py
 
       - name: Install locked Auth dependencies
         run: python -m pip install -r services/auth-service/requirements.txt
