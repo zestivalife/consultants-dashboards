@@ -1,7 +1,7 @@
 """Extend governed Care messages for consultant templates and evidence links."""
 from alembic import op
 
-revision = "0062_fiteatsy_care_message_templates"
+revision = "0062_fiteatsy_care_templates"
 down_revision = "0061_fiteatsy_care_messaging"
 branch_labels = None
 depends_on = None
