@@ -84,7 +84,7 @@ const Sidebar = ({ children }) => {
               <Heart className="w-5 h-5 text-white fill-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-gray-900">Nuetra</h1>
+              <h1 className="text-xl font-bold text-gray-900">Zestiva 360</h1>
             </div>
           </div>
         </div>
@@ -182,4 +182,3 @@ const Sidebar = ({ children }) => {
 };
 
 export default Sidebar;
-
