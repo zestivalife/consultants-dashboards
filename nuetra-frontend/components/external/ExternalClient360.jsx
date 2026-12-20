@@ -95,7 +95,6 @@ export function ExternalClient360({ client, practiceName, onBack, onStatus, init
   }, [active, client.id, reportProcessingPending]);
   const dietWarnings=overview?.dietPlanWarnings||[];
   const refreshCore=async()=>{const result=await loadAuthorizedClient360(client,getFiteatsyConnectionHealthContext);setBaseData(result);return result;};
-  const refreshCore=async()=>{const result=await loadAuthorizedClient360(client,getFiteatsyConnectionHealthContext);setBaseData(result);return result;};
   const saveProfileEnrichment=async values=>{const next=await updateExternalClientProfileEnrichment(client.id,{expected_version:profileEnrichment.version||0,values});setProfileEnrichment(next);await refreshCore();return next;};
   const addMeasurements=async values=>{const next=await createExternalClientMeasurements(client.id,values);setMeasurementData(next);await refreshCore();return next;};
   const correctMeasurement=async(measurementId,values)=>{const next=await correctExternalClientMeasurement(client.id,measurementId,values);setMeasurementData(next);return next;};
