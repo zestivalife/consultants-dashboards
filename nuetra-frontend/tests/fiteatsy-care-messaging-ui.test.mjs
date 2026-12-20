@@ -21,12 +21,15 @@ test('professional Care messages can initiate evidence-linked communication with
   assert.match(component, /getFiteatsyCareEvidence/);
   assert.match(component, /evidence_references/);
   assert.match(component, /reference\.kind\.replaceAll/);
+  assert.match(component, /Load earlier messages/);
+  assert.match(component, /messageDay/);
+  assert.match(component, /template\.category/);
   assert.doesNotMatch(component, /healthScore|calculate|diagnos/i);
 });
 
 test('practice API functions use the existing authenticated practice gateway endpoints', () => {
   const api = read('lib/practiceOperationsApi.js');
-  assert.match(api, /getFiteatsyCareMessages\(id\).*request\(`\/fiteatsy-connections/);
+  assert.match(api, /getFiteatsyCareMessages\(id,\{limit,before\}=\{\}\).*URLSearchParams/);
   assert.match(api, /sendFiteatsyCareMessage\(id,payload\).*method:'POST'/);
   assert.match(api, /markFiteatsyCareMessagesRead\(id\).*method:'POST'/);
   assert.match(api, /getFiteatsyCareMessageTemplates\(id\).*care-message-templates/);

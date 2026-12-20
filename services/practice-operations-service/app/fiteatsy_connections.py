@@ -7,12 +7,13 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import hmac
 import json
+import logging
 import secrets
 import httpx
 from uuid import UUID, uuid4
 
 import jwt
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import Response
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
@@ -26,16 +27,42 @@ PIN_ALPHABET = "0123456789"
 ALLOWED_SCOPES = {"PROFILE", "HEALTH_SUMMARY", "MEASUREMENTS", "BIOMARKERS", "DIET_PLANS", "APPOINTMENTS"}
 CARE_MESSAGE_TEMPLATES = {
     "CLIENT": (
-        {"id": "CARE_CLIENT_UPDATE_V1", "label": "Share an update", "body": "I would like to share an update about my recent Care information."},
-        {"id": "CARE_CLIENT_QUESTION_V1", "label": "Ask a question", "body": "I have a question about my current Care information."},
-        {"id": "CARE_CLIENT_FOLLOW_UP_V1", "label": "Request follow-up", "body": "Could we discuss a helpful next step for my Care information?"},
+        {"id": "CARE_CLIENT_UPDATE_V1", "category": "GENERAL", "version": "v1", "label": "Share an update", "body": "I would like to share an update about my recent Care information."},
+        {"id": "CARE_CLIENT_QUESTION_V1", "category": "GENERAL", "version": "v1", "label": "Ask a question", "body": "I have a question about my current Care information."},
+        {"id": "CARE_CLIENT_FOLLOW_UP_V1", "category": "GENERAL", "version": "v1", "label": "Request follow-up", "body": "Could we discuss a helpful next step for my Care information?"},
+        {"id": "CARE_CLIENT_NUTRITION_V1", "category": "NUTRITION", "version": "v1", "label": "Nutrition update", "body": "I would like to share an update about my nutrition plan."},
+        {"id": "CARE_CLIENT_HYDRATION_V1", "category": "HYDRATION", "version": "v1", "label": "Hydration update", "body": "I would like to share an update about my hydration."},
+        {"id": "CARE_CLIENT_MEDICATION_V1", "category": "MEDICATION", "version": "v1", "label": "Medication question", "body": "I have a question about my medication record."},
+        {"id": "CARE_CLIENT_ACTIVITY_V1", "category": "ACTIVITY", "version": "v1", "label": "Activity update", "body": "I would like to share an update about my activity."},
+        {"id": "CARE_CLIENT_SLEEP_V1", "category": "SLEEP", "version": "v1", "label": "Sleep update", "body": "I would like to share an update about my sleep."},
+        {"id": "CARE_CLIENT_MIND_V1", "category": "MIND", "version": "v1", "label": "Mind check-in", "body": "I would like to discuss my recent Mind check-in."},
+        {"id": "CARE_CLIENT_RECOVERY_V1", "category": "RECOVERY", "version": "v1", "label": "Recovery question", "body": "I have a question about my Recovery information."},
+        {"id": "CARE_CLIENT_HEALTH_REPORTS_V1", "category": "HEALTH_REPORTS", "version": "v1", "label": "Health report question", "body": "I have a question about my health report information."},
+        {"id": "CARE_CLIENT_CALM_V1", "category": "CALM", "version": "v1", "label": "Calm update", "body": "I would like to share an update about my recent Calm information."},
+        {"id": "CARE_CLIENT_STRESS_V1", "category": "STRESS", "version": "v1", "label": "Stress update", "body": "I would like to share an update about my stress information."},
+        {"id": "CARE_CLIENT_BODY_V1", "category": "BODY", "version": "v1", "label": "Body measurement question", "body": "I have a question about my body measurement information."},
+        {"id": "CARE_CLIENT_LIFESTYLE_V1", "category": "LIFESTYLE", "version": "v1", "label": "Daily lifestyle update", "body": "I would like to share an update about my daily lifestyle information."},
+        {"id": "CARE_CLIENT_GENERAL_V1", "category": "GENERAL", "version": "v1", "label": "General question", "body": "I have a question about my current Care information."},
     ),
     "CONSULTANT": (
-        {"id": "CARE_CONSULTANT_CHECK_IN_V1", "label": "Check in", "body": "Hello, I am checking in about the Care information you chose to share."},
-        {"id": "CARE_CONSULTANT_FOLLOW_UP_V1", "label": "Follow up", "body": "Thank you for the update. Please let me know if you would like to discuss a next step."},
-        {"id": "CARE_CONSULTANT_EVIDENCE_V1", "label": "Discuss shared evidence", "body": "I would like to discuss the Care evidence attached to this message."},
+        {"id": "CARE_CONSULTANT_CHECK_IN_V1", "category": "GENERAL", "version": "v1", "label": "Check in", "body": "Hello, I am checking in about the Care information you chose to share."},
+        {"id": "CARE_CONSULTANT_FOLLOW_UP_V1", "category": "GENERAL", "version": "v1", "label": "Follow up", "body": "Thank you for the update. Please let me know if you would like to discuss a next step."},
+        {"id": "CARE_CONSULTANT_NUTRITION_V1", "category": "NUTRITION", "version": "v1", "label": "Nutrition follow-up", "body": "I would like to discuss your recent nutrition information."},
+        {"id": "CARE_CONSULTANT_MEDICATION_V1", "category": "MEDICATION", "version": "v1", "label": "Medication follow-up", "body": "I would like to discuss the medication information you chose to share."},
+        {"id": "CARE_CONSULTANT_ACTIVITY_V1", "category": "ACTIVITY", "version": "v1", "label": "Activity follow-up", "body": "I would like to discuss your recent activity information."},
+        {"id": "CARE_CONSULTANT_SLEEP_V1", "category": "SLEEP", "version": "v1", "label": "Sleep follow-up", "body": "I would like to discuss your recent sleep information."},
+        {"id": "CARE_CONSULTANT_RECOVERY_V1", "category": "RECOVERY", "version": "v1", "label": "Recovery follow-up", "body": "I would like to discuss your recent Recovery information."},
+        {"id": "CARE_CONSULTANT_MIND_V1", "category": "MIND", "version": "v1", "label": "Mind follow-up", "body": "I would like to discuss your recent Mind check-in."},
+        {"id": "CARE_CONSULTANT_EVIDENCE_V1", "category": "HEALTH_EVIDENCE", "version": "v1", "label": "Discuss shared evidence", "body": "I would like to discuss the Care evidence attached to this message."},
+        {"id": "CARE_CONSULTANT_HEALTH_INFORMATION_V1", "category": "HEALTH_INFORMATION", "version": "v1", "label": "Request health information", "body": "Please share the health information you would like to discuss."},
+        {"id": "CARE_CONSULTANT_ASSESSMENT_FOLLOW_UP_V1", "category": "ASSESSMENT", "version": "v1", "label": "Assessment follow-up", "body": "I would like to follow up on your recent assessment information."},
+        {"id": "CARE_CONSULTANT_LAB_REPORT_V1", "category": "LAB_REPORT", "version": "v1", "label": "Lab report follow-up", "body": "I would like to discuss the lab report information you chose to share."},
+        {"id": "CARE_CONSULTANT_BODY_MEASUREMENT_V1", "category": "BODY_MEASUREMENT", "version": "v1", "label": "Body measurement follow-up", "body": "I would like to discuss your recent body measurement information."},
+        {"id": "CARE_CONSULTANT_RECOMMENDATION_FOLLOW_UP_V1", "category": "RECOMMENDATION", "version": "v1", "label": "Recommendation follow-up", "body": "I would like to follow up on your current Care recommendation."},
+        {"id": "CARE_CONSULTANT_CONSULTATION_REQUEST_V1", "category": "CONSULTATION", "version": "v1", "label": "Consultation request", "body": "Please let me know a suitable time to discuss your Care information."},
     ),
 }
+logger = logging.getLogger(__name__)
 
 
 class CareEvidenceAuthorityError(Exception):
@@ -280,26 +307,55 @@ def build_router(context_dependency, external_only, error):
             "template_id": item.get("template_id"), "status": item["status"], "sent_at": item["sent_at"], "read_at": item.get("read_at")
         }
 
-    async def care_message_bundle(connection, db: AsyncSession, reader_type: str):
+    async def care_message_bundle(connection, db: AsyncSession, reader_type: str, limit: int = 30, before: str | None = None):
         now = datetime.now(timezone.utc)
         quota = (await db.execute(text("""SELECT message_count FROM external_fiteatsy_care_daily_quota
           WHERE fiteatsy_user_id=:user AND calendar_day=:day"""), {
             "user": connection["fiteatsy_user_id"], "day": now.date()
         })).scalar_one_or_none()
-        client_quota = {"limit": 4, "used": int(quota or 0), "remaining": 4-int(quota or 0), "day": now.date().isoformat()}
+        next_reset_at = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
+        client_quota = {
+            "limit": 4, "used": int(quota or 0), "remaining": 4-int(quota or 0),
+            "day": now.date().isoformat(), "next_reset_at": next_reset_at.isoformat()
+        }
         conversation = (await db.execute(text("""SELECT id::text FROM external_fiteatsy_care_conversations
           WHERE connection_id=:connection"""), {"connection": connection["id"]})).mappings().first()
+        page = {"limit": limit, "next_cursor": None, "has_more": False}
         if not conversation:
-            return {"conversation_id": None, "messages": [], "unread_count": 0, "client_quota": client_quota}
-        rows = (await db.execute(text("""SELECT id::text,sender_type,body,character_count,evidence_references,template_id,status,sent_at,read_at
-          FROM external_fiteatsy_care_messages WHERE conversation_id=:conversation ORDER BY sent_at ASC"""), {
-            "conversation": conversation["id"]
+            return {"conversation_id": None, "messages": [], "unread_count": 0, "client_quota": client_quota, "page": page}
+        before_cursor = None
+        if before:
+            try:
+                before_cursor = UUID(before)
+            except ValueError:
+                raise ValueError("Care message cursor is invalid")
+        rows = (await db.execute(text("""WITH cursor AS (
+            SELECT sent_at,id FROM external_fiteatsy_care_messages
+            WHERE conversation_id=:conversation AND id=:before
+          )
+          SELECT id::text,sender_type,body,character_count,evidence_references,template_id,status,sent_at,read_at
+          FROM external_fiteatsy_care_messages
+          WHERE conversation_id=:conversation
+            AND (:before IS NULL OR (sent_at,id) < (SELECT sent_at,id FROM cursor))
+          ORDER BY sent_at DESC,id DESC
+          LIMIT :page_size"""), {
+            "conversation": conversation["id"], "before": before_cursor, "page_size": limit + 1
         })).mappings().all()
+        page["has_more"] = len(rows) > limit
+        page_rows = rows[:limit]
+        if page["has_more"] and page_rows:
+            page["next_cursor"] = str(page_rows[-1]["id"])
+        ordered_rows = list(reversed(page_rows))
+        unread_count = (await db.execute(text("""SELECT COUNT(*) FROM external_fiteatsy_care_messages
+          WHERE conversation_id=:conversation AND sender_type<>:reader AND read_at IS NULL"""), {
+            "conversation": conversation["id"], "reader": reader_type
+        })).scalar_one()
         return {
             "conversation_id": conversation["id"],
-            "messages": [care_message_projection(row) for row in rows],
-            "unread_count": sum(1 for row in rows if row["sender_type"] != reader_type and row["read_at"] is None),
-            "client_quota": client_quota
+            "messages": [care_message_projection(row) for row in ordered_rows],
+            "unread_count": int(unread_count),
+            "client_quota": client_quota,
+            "page": page
         }
 
     async def mark_care_messages_read(connection, actor_type: str, actor_id: str, db: AsyncSession):
@@ -321,6 +377,21 @@ def build_router(context_dependency, external_only, error):
             })
         await db.commit()
         return len(rows)
+
+    async def create_consultant_care_notification(connection, message_id: str, db: AsyncSession) -> bool:
+        """Persist a safe, in-app-only consultant notification without rejecting the message on notification failure."""
+        try:
+            async with db.begin_nested():
+                await db.execute(text("""INSERT INTO practice_notifications(id,tenant_id,client_id,event_type,title,payload,created_at)
+                  VALUES(:id,:tenant,NULL,'FITEATSY_CARE_MESSAGE','New Fiteatsy Care message',CAST(:payload AS JSONB),:now)"""), {
+                    "id": uuid4(), "tenant": connection["tenant_id"],
+                    "payload": json.dumps({"connection_id": connection["id"], "message_id": message_id}),
+                    "now": datetime.now(timezone.utc)
+                })
+            return True
+        except Exception:
+            logger.warning("fiteatsy_care_consultant_notification_persist_failed", extra={"connection_id": str(connection["id"]), "message_id": str(message_id)})
+            return False
 
     @router.post("/api/v1/practice-operations/fiteatsy-connections/invitations")
     async def create_invitation(request: Request, body: InvitationCreate, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
@@ -440,6 +511,19 @@ def build_router(context_dependency, external_only, error):
         if not requested <= available:
             raise CareEvidenceAuthorityError(403, "CARE_EVIDENCE_NOT_AUTHORIZED", "Selected Care evidence is no longer available to this active connection")
         return [{"id": item.id, "kind": item.kind, "scope": item.scope} for item in references]
+
+    async def notify_fiteatsy_care_message(connection, message_id: str) -> None:
+        """Best-effort in-app notification after the durable consultant message has committed."""
+        try:
+            settings = get_settings()
+            token = create_fiteatsy_delegation(connection, "fiteatsy.external.care.notify", "external_consultant_care_notification")
+            url = f"{settings.external_fiteatsy_backend_url.rstrip('/')}/v1/internal/external-consultant-access/{connection['fiteatsy_user_id']}/care-message-notifications"
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.post(url, headers={"x-zestiva-delegation": token}, json={"messageId": str(message_id)})
+            if response.status_code not in (200, 201):
+                raise RuntimeError(f"unexpected_status_{response.status_code}")
+        except Exception:
+            logger.warning("fiteatsy_care_mobile_notification_delivery_failed", extra={"connection_id": str(connection["id"]), "message_id": str(message_id)})
 
     @router.get("/api/v1/practice-operations/fiteatsy-connections/{connection_id}/health-context")
     async def health_context(connection_id: str, request: Request, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
@@ -599,14 +683,17 @@ def build_router(context_dependency, external_only, error):
         await db.commit(); return response(request, {"connection_id": connection_id, "state": "DISCONNECTED"})
 
     @router.get("/api/v1/fiteatsy-connections/{connection_id}/care-messages")
-    async def mobile_care_messages(connection_id: str, request: Request, authorization: str | None = Header(None), db: AsyncSession=Depends(get_db)):
+    async def mobile_care_messages(connection_id: str, request: Request, limit: int = Query(30, ge=1, le=50), before: str | None = Query(None, max_length=36), authorization: str | None = Header(None), db: AsyncSession=Depends(get_db)):
         denied = enabled(request)
         if denied: return denied
         identity, denied = fiteatsy_identity(request, authorization)
         if denied: return denied
         connection = await active_mobile_connection(connection_id, identity, db)
         if not connection: return error(request, 404, "CONNECTION_NOT_FOUND", "An active Fiteatsy connection could not be found")
-        return response(request, await care_message_bundle(connection, db, "CLIENT"))
+        try:
+            return response(request, await care_message_bundle(connection, db, "CLIENT", limit=limit, before=before))
+        except ValueError as exc:
+            return error(request, 422, "INVALID_CARE_MESSAGE_HISTORY", str(exc))
 
     @router.get("/api/v1/fiteatsy-connections/{connection_id}/care-message-templates")
     async def mobile_care_message_templates(connection_id: str, request: Request, authorization: str | None = Header(None), db: AsyncSession=Depends(get_db)):
@@ -686,10 +773,13 @@ def build_router(context_dependency, external_only, error):
             "id": uuid4(), "message": row["id"], "connection": connection["id"], "tenant": connection["tenant_id"], "actor": identity["sub"],
             "data": json.dumps({"evidence_reference_count": len(references), "character_count": len(text_value), "template_id": body.template_id}), "now": now
         })
-        await db.execute(text("""INSERT INTO practice_notifications(id,tenant_id,client_id,event_type,title,payload,created_at)
-          VALUES(:id,:tenant,NULL,'FITEATSY_CARE_MESSAGE','New Fiteatsy Care message',CAST(:payload AS JSONB),:now)"""), {
-            "id": uuid4(), "tenant": connection["tenant_id"], "payload": json.dumps({"connection_id": connection["id"], "message_id": row["id"]}), "now": now
-        })
+        notification_persisted = await create_consultant_care_notification(connection, row["id"], db)
+        if not notification_persisted:
+            await db.execute(text("""UPDATE external_fiteatsy_care_message_events
+              SET event_data=event_data || CAST(:data AS JSONB)
+              WHERE message_id=:message AND event_type='MESSAGE_PERSISTED'"""), {
+                "message": row["id"], "data": json.dumps({"consultant_notification": "PENDING"})
+            })
         await db.commit()
         return response(request, await care_message_bundle(connection, db, "CLIENT"), 201)
 
@@ -704,12 +794,15 @@ def build_router(context_dependency, external_only, error):
         return response(request, {"marked_read": await mark_care_messages_read(connection, "CLIENT", identity["sub"], db)})
 
     @router.get("/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-messages")
-    async def professional_care_messages(connection_id: str, request: Request, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
+    async def professional_care_messages(connection_id: str, request: Request, limit: int = Query(30, ge=1, le=50), before: str | None = Query(None, max_length=36), ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
         denied = external_only(request, ctx) or enabled(request)
         if denied: return denied
         connection = await active_health_connection(connection_id, ctx, db)
         if not connection: return error(request, 404, "CONNECTION_NOT_FOUND", "An active Fiteatsy connection could not be found")
-        return response(request, await care_message_bundle(connection, db, "CONSULTANT"))
+        try:
+            return response(request, await care_message_bundle(connection, db, "CONSULTANT", limit=limit, before=before))
+        except ValueError as exc:
+            return error(request, 422, "INVALID_CARE_MESSAGE_HISTORY", str(exc))
 
     @router.get("/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-message-templates")
     async def professional_care_message_templates(connection_id: str, request: Request, ctx=Depends(context_dependency), db: AsyncSession=Depends(get_db)):
@@ -768,6 +861,7 @@ def build_router(context_dependency, external_only, error):
             "id": uuid4(), "message": row["id"], "connection": connection["id"], "tenant": connection["tenant_id"], "actor": ctx["user_id"], "data": json.dumps({"evidence_reference_count": len(references), "character_count": len(text_value), "template_id": body.template_id}), "now": now
         })
         await db.commit()
+        await notify_fiteatsy_care_message(connection, row["id"])
         return response(request, await care_message_bundle(connection, db, "CONSULTANT"), 201)
 
     @router.post("/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-messages/read")

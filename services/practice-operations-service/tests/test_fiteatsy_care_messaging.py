@@ -88,7 +88,10 @@ async def test_care_messages_enforce_connection_scope_unicode_quota_idempotency_
         assert sent.status_code == 201, sent.text
         sent_data = sent.json()["data"]
         assert sent_data["messages"][0]["body"] == "🙂" * 160
-        assert sent_data["client_quota"] == {"limit": 4, "used": 1, "remaining": 3, "day": datetime.now(timezone.utc).date().isoformat()}
+        assert {key: sent_data["client_quota"][key] for key in ("limit", "used", "remaining", "day")} == {
+            "limit": 4, "used": 1, "remaining": 3, "day": datetime.now(timezone.utc).date().isoformat()
+        }
+        assert datetime.fromisoformat(sent_data["client_quota"]["next_reset_at"]).tzinfo is not None
 
         duplicate = await client.post(f"/api/v1/fiteatsy-connections/{connection_id}/care-messages", headers=mobile_headers, json=body)
         assert duplicate.status_code == 200, duplicate.text
@@ -110,9 +113,40 @@ async def test_care_messages_enforce_connection_scope_unicode_quota_idempotency_
         })
         assert limited.status_code == 429
 
+        templates = await client.get(f"/api/v1/fiteatsy-connections/{connection_id}/care-message-templates", headers=mobile_headers)
+        assert templates.status_code == 200, templates.text
+        assert {item["category"] for item in templates.json()["data"]["items"]} >= {
+            "NUTRITION", "HYDRATION", "MEDICATION", "ACTIVITY", "SLEEP", "MIND", "RECOVERY",
+            "HEALTH_REPORTS", "CALM", "STRESS", "BODY", "LIFESTYLE", "GENERAL",
+        }
+        assert all(item["version"] == "v1" for item in templates.json()["data"]["items"])
+
+        latest_window = await client.get(f"/api/v1/fiteatsy-connections/{connection_id}/care-messages?limit=2", headers=mobile_headers)
+        assert latest_window.status_code == 200, latest_window.text
+        latest_data = latest_window.json()["data"]
+        assert len(latest_data["messages"]) == 2
+        assert latest_data["page"]["has_more"] is True
+        assert latest_data["page"]["next_cursor"]
+        earlier_window = await client.get(
+            f"/api/v1/fiteatsy-connections/{connection_id}/care-messages?limit=2&before={latest_data['page']['next_cursor']}",
+            headers=mobile_headers,
+        )
+        assert earlier_window.status_code == 200, earlier_window.text
+        assert len(earlier_window.json()["data"]["messages"]) == 2
+        assert earlier_window.json()["data"]["page"]["has_more"] is False
+
         professional = await client.get(f"/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-messages", headers=professional_headers())
         assert professional.status_code == 200, professional.text
         assert len(professional.json()["data"]["messages"]) == 4
+        professional_templates = await client.get(
+            f"/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-message-templates",
+            headers=professional_headers(),
+        )
+        assert professional_templates.status_code == 200, professional_templates.text
+        assert {item["category"] for item in professional_templates.json()["data"]["items"]} >= {
+            "NUTRITION", "MEDICATION", "ACTIVITY", "SLEEP", "RECOVERY", "MIND", "HEALTH_EVIDENCE",
+            "HEALTH_INFORMATION", "ASSESSMENT", "LAB_REPORT", "BODY_MEASUREMENT", "RECOMMENDATION", "CONSULTATION",
+        }
         consultant_text = "Thank you. I have received your message. " + ("x" * 400)
         consultant_reply = await client.post(
             f"/api/v1/practice-operations/fiteatsy-connections/{connection_id}/care-messages",
