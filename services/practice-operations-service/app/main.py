@@ -5082,7 +5082,8 @@ async def create_practice_client(body:PracticeClientCreate,request:Request,
           "name":" ".join(filter(None,[replay["first_name"],replay["last_name"]]))}},"error":None,"request_id":request.state.correlation_id}
     existing=(await db.execute(text("""SELECT client_id FROM external_practice_clients
       WHERE tenant_id=:tenant AND status='ACTIVE'
-        AND ((:email IS NOT NULL AND email_key=:email) OR (:mobile IS NOT NULL AND mobile_key=:mobile)) LIMIT 1"""),
+        AND ((CAST(:email AS text) IS NOT NULL AND email_key=CAST(:email AS text))
+          OR (CAST(:mobile AS text) IS NOT NULL AND mobile_key=CAST(:mobile AS text))) LIMIT 1"""),
       {"tenant":ctx["tenant_id"],"email":email,"mobile":mobile})).scalar_one_or_none()
     if existing:return error(request,409,"CLIENT_ALREADY_EXISTS","A client with this contact already exists in this practice")
     client_id=f"pc_{uuid4()}";now=datetime.now(timezone.utc)
