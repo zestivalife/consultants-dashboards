@@ -30,6 +30,7 @@ import ExternalNutritionAssessment from './ExternalNutritionAssessment';
 import { groupClient360Priorities } from '../../lib/client360OverviewModel.mjs';
 import { FiteatsyCareMessages } from './FiteatsyCareMessages';
 import {clientInvitationActionLabel,resolveClientInvitationAction} from '../../lib/clientInvitationAction.mjs';
+import {usesProfessionIntakeInvitation} from '../../lib/clientInvitationRouting.mjs';
 
 const professionIntakeCodes=new Set(['DIABETES_EDUCATOR','PSYCHOLOGIST','WELLNESS_CONSULTANT','HEALTH_COACH','BEHAVIOURAL_THERAPIST','OCCUPATIONAL_THERAPIST','PHYSIOTHERAPIST','MENTAL_WELLNESS_THERAPIST']);
 
@@ -71,7 +72,7 @@ export function ExternalClient360({ client, practiceName, onBack, onStatus, init
   const [profileEvidenceReviews,setProfileEvidenceReviews]=useState([]);
   const professionConfig=client.practiceConfiguration;const [professionIntake,setProfessionIntake]=useState(null);
   const usesProfessionWorkspace=professionIntakeCodes.has(professionConfig?.profession);
-  const usesProfessionIntakeApi=usesProfessionWorkspace||professionConfig?.profession==='DIETITIAN';
+  const usesProfessionIntakeApi=usesProfessionIntakeInvitation(professionConfig?.profession);
   const effectiveConfig=useMemo(()=>connectedClient360Configuration(professionConfig||{},client),[professionConfig,client]);
   const capabilityState=useMemo(()=>client360CapabilityState(effectiveConfig,{externalConsultant:true}),[effectiveConfig]);
   const clientNavigation=useMemo(()=>resolveClient360Navigation({...effectiveConfig,professionWorkspace:usesProfessionWorkspace},{externalConsultant:true}),[effectiveConfig,usesProfessionWorkspace]);

@@ -1,0 +1,14 @@
+const PROFESSION_INTAKE_CODES = new Set([
+  'DIABETES_EDUCATOR',
+  'PSYCHOLOGIST',
+  'WELLNESS_CONSULTANT',
+  'HEALTH_COACH',
+  'BEHAVIOURAL_THERAPIST',
+  'OCCUPATIONAL_THERAPIST',
+  'PHYSIOTHERAPIST',
+  'MENTAL_WELLNESS_THERAPIST',
+]);
+
+export function usesProfessionIntakeInvitation(profession) {
+  return PROFESSION_INTAKE_CODES.has(profession);
+}
