@@ -85,3 +85,27 @@ Smallest corrective actions before publication:
 ## Engineering governance
 
 No production configuration, database, service, account, permission, consent record, client record, deployment or Git history was changed by this assessment. The only intended change is this documentation register.
+
+## Live verification addendum (2027-01-01)
+
+The earlier DNS failure was an execution-sandbox restriction, not a production outage. From the authorised host-network execution path, HTTPS succeeded for Vercel, Railway and `consultant.nuetra.in`. Inside the restricted sandbox, `nslookup` failed with `Operation not permitted` while binding its DNS socket; the Vercel and Railway CLIs consequently reported hostname-resolution errors. No application failure should be inferred from those sandbox errors.
+
+### Vercel
+
+Read-only Vercel access succeeded for team `lalitppaunikar26-5626` and project `consultants-dashboards` (`prj_jAgRanwLFQEoKOYpLOTYR8UuHryk`). The project is Next.js, root directory `nuetra-frontend`, production branch `main`, Node.js `24.x`, and the inspected production deployment is READY in region `iad1`. The production alias is `consultant.nuetra.in`.
+
+The live `/api/version` response identifies deployment `dpl_GKPh9h86RDv8VADvix7cAjYGwQau` and commit `e8d82ec2b94816d4bbb5f28fe23dd4806e057057`. The legal branch preview was not promoted: authenticated Vercel CLI inspection found preview deployments serving `f11804d...` and the documentation follow-up `d38691a...`. Therefore the legal draft is **not live production content**.
+
+### Railway
+
+Read-only Railway access succeeded for project `joyful-flow`, production environment `3bfaf991-ee99-49b9-8b0e-aa8c8608c1fa`. The project exposes PostgreSQL, Redis and Fiteatsy-mobile services. Railway deployment metadata reports the PostgreSQL and Redis volumes and the application services in `us-west2`; the PostgreSQL deployment uses the Railway PostgreSQL image and a persistent `/var/lib/postgresql/data` volume, while Redis uses a persistent `/data` volume. These are provider/runtime facts, not a complete backup or encryption-at-rest attestation.
+
+The Fiteatsy-mobile service is Git-backed (`zestivalife/Fiteatsy-mobile`) and its current service metadata exposes a production source commit variable, document-intelligence provider configuration, an OpenAI integration variable, Pingmate communication variables, and external Fiteatsy assertion settings. Variable names were inspected without using them as legal proof; secret values are intentionally omitted here. The presence of a configured provider does not prove what fields are transmitted, retention, region, or contractual safeguards.
+
+### Live legal-route finding
+
+`/privacy-policy` and `/terms-of-service` return HTTP 200, but the current production HTML renders the secure-update gate (“A newer version of the application is available. Updating securely…”) instead of the legal document. This is a concrete publication blocker: the legal branch has not been deployed, and the current production build gate prevents public legal content from being visible in raw HTML. The smallest safe action is to approve and deploy the legal branch through the existing release process, then re-run unauthenticated rendered HTML checks; no bypass or source change was made in this audit.
+
+### Updated decision
+
+**NOT READY — SPECIFIC BLOCKERS** remains the correct status. Technical hosting identities and regions are now partially verified, but live legal publication is blocked until the legal branch is explicitly approved/deployed and the unresolved processor, retention, minor-safeguard, billing, transfer and legal-contact decisions are recorded.
