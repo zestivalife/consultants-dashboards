@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard/
+Disallow: /workspace/
+Disallow: /auth/
+Disallow: /client-portal/
+Disallow: /client-information/
+Disallow: /intake/
+Disallow: /profession-intake/
+Disallow: /internal-admin/
+Disallow: /qa-handoff
+Sitemap: https://consultant.nuetra.in/sitemap.xml

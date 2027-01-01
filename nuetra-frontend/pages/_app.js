@@ -9,10 +9,11 @@ import FrontendBuildGate from '../components/FrontendBuildGate';
 
 function MyApp({ Component, pageProps }) {
   const router = useRouter();
+  const publicSeoPaths = ['/features', '/dietitian-practice-management', '/nutritionist-practice-management', '/diet-plan-management', '/client-health-management', '/faq'];
 
   // The marketing root is deliberately isolated from authenticated bootstrap,
   // tenant resolution and the protected-workspace build gate.
-  if (router.pathname === '/') {
+  if (router.pathname === '/' || publicSeoPaths.includes(router.pathname)) {
     return (
       <>
         <Head>
