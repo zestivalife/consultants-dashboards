@@ -109,3 +109,13 @@ The Fiteatsy-mobile service is Git-backed (`zestivalife/Fiteatsy-mobile`) and it
 ### Updated decision
 
 **NOT READY — SPECIFIC BLOCKERS** remains the correct status. Technical hosting identities and regions are now partially verified, but live legal publication is blocked until the legal branch is explicitly approved/deployed and the unresolved processor, retention, minor-safeguard, billing, transfer and legal-contact decisions are recorded.
+
+## Release-candidate verification
+
+The build-gate boundary was corrected in the legal branch so `/privacy-policy` and `/terms-of-service` are handled by the existing public-route path, while `/dashboard` remains inside `FrontendBuildGate`. Against the local production build, rendered HTML verification showed:
+
+- `/privacy-policy`: legal title/content rendered; no secure-update gate.
+- `/terms-of-service`: legal title/content rendered; no secure-update gate.
+- `/dashboard`: secure-update gate remains present.
+
+This is a release-candidate result only. Production remains on SHA `e8d82ec2b94816d4bbb5f28fe23dd4806e057057` until explicit deployment approval.

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 const page = fs.readFileSync('nuetra-frontend/components/public-consultant/LegalPage.jsx', 'utf8');
 const privacy = fs.readFileSync('nuetra-frontend/pages/privacy-policy.js', 'utf8');
 const terms = fs.readFileSync('nuetra-frontend/pages/terms-of-service.js', 'utf8');
+const app = fs.readFileSync('nuetra-frontend/pages/_app.js', 'utf8');
 
 test('legal routes are public wrappers around the shared legal page', () => {
   assert.match(privacy, /LegalPage kind="privacy"/);
@@ -12,6 +13,7 @@ test('legal routes are public wrappers around the shared legal page', () => {
   assert.match(page, /Privacy Policy \| Zestiva 360/);
   assert.match(page, /Terms & Conditions \| Zestiva 360/);
   assert.match(page, /How Zestiva 360 Protects Client Health Information/);
+  assert.match(app, /'\/privacy-policy', '\/terms-of-service'/);
 });
 
 test('legal draft covers required Zestiva 360 sections', () => {
