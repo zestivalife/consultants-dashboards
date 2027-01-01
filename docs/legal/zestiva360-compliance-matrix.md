@@ -12,3 +12,9 @@ Status: review draft only. This document is not a legal opinion and must be appr
 | Professional/health-record obligations | Depends on consultant role and service | Role/jurisdiction dependent | Retention, minors and practice responsibility require approval | Legal + Practice | Pending |
 
 Publication gate: all `[...VERIFY]` and `[...APPROVAL REQUIRED]` values must be resolved, reviewed and tested before production promotion.
+
+## Operator-provided facts
+
+Zestiva LLP, LLPIN ACQ-9921, GSTIN 27AAEFZ1568Q1ZB, H2 Sai Park, Shravasti Nagar, Ghorpadi, Pune operations at B. T. Kawade Road, `info@zestiva.life`, `account@zestiva.life`, +91 97620 06688, and 10:00–18:00 IST support hours were supplied by the operator. Legal must verify the complete registered address/PIN and named grievance contact before publication.
+
+Remaining approval fields: processor/hosting and transfer schedule, retention schedule, minors/guardian policy, final effective date, jurisdiction/dispute mechanism, and confirmation that subscription terms match the live billing implementation.
