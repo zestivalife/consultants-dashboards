@@ -105,7 +105,9 @@ jobs:
         working-directory: services/practice-operations-service
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zestiva_practice_ci
-        run: python -m alembic upgrade head
+        # This repository intentionally retains two migration lineages; apply both
+        # heads in the disposable CI database without changing production migrations.
+        run: python -m alembic upgrade heads
 
       - name: Verify both Practice Operations migration lineages
         working-directory: services/practice-operations-service
