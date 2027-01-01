@@ -22,6 +22,13 @@ function MyApp({ Component, pageProps }) {
             <title>Zestiva 360 | Dietitian &amp; Consultant Practice Management Software</title>
             <meta name="description" content="Manage client health profiles, personalised diet plans, consultations, progress and follow-ups with Zestiva 360, an all-in-one practice management platform." />
             <link rel="canonical" href="https://consultant.nuetra.in/" />
+            <meta property="og:title" content="Zestiva 360 | Dietitian &amp; Consultant Practice Management Software" />
+            <meta property="og:description" content="Manage client health profiles, personalised diet plans, consultations, progress and follow-ups with Zestiva 360, an all-in-one practice management platform." />
+            <meta property="og:url" content="https://consultant.nuetra.in/" />
+            <meta property="og:type" content="website" />
+            <meta name="twitter:card" content="summary_large_image" />
+            <meta name="twitter:title" content="Zestiva 360 | Dietitian &amp; Consultant Practice Management Software" />
+            <meta name="twitter:description" content="Manage client health profiles, personalised diet plans, consultations, progress and follow-ups with Zestiva 360, an all-in-one practice management platform." />
           </>}
         </Head>
         <Component {...pageProps} />
