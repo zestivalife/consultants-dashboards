@@ -3,9 +3,30 @@ import { AuthProvider } from '../context/AuthContext';
 import { TenantProvider } from '../context/TenantContext';
 import { AnimatePresence, motion } from 'framer-motion';
 import Head from 'next/head';
+import Script from 'next/script';
 import { useRouter } from 'next/router';
 import ProductionVersionBadge from '../components/ProductionVersionBadge';
 import FrontendBuildGate from '../components/FrontendBuildGate';
+
+const GOOGLE_TAG_MANAGER_ID = 'GTM-W4C6NB3C';
+
+function GoogleTagManager() {
+  return (
+    <>
+      <Script id="gtm-data-layer" strategy="afterInteractive">
+        {`window.dataLayer = window.dataLayer || [];
+window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+function gtag(){window.dataLayer.push(arguments);}
+gtag('js', new Date());`}
+      </Script>
+      <Script
+        id="gtm-script"
+        strategy="afterInteractive"
+        src={`https://www.googletagmanager.com/gtm.js?id=${GOOGLE_TAG_MANAGER_ID}`}
+      />
+    </>
+  );
+}
 
 function MyApp({ Component, pageProps }) {
   const router = useRouter();
@@ -16,6 +37,7 @@ function MyApp({ Component, pageProps }) {
   if (router.pathname === '/' || publicSeoPaths.includes(router.pathname)) {
     return (
       <>
+        <GoogleTagManager />
         <Head>
           <link rel="icon" href="/zestiva-logo.png" type="image/png" />
           {router.pathname === '/' && <>
@@ -38,6 +60,7 @@ function MyApp({ Component, pageProps }) {
 
   return (
     <FrontendBuildGate>
+      <GoogleTagManager />
       <AuthProvider>
         <TenantProvider>
       <Head>
