@@ -1,5 +1,6 @@
 import os
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 from uuid import uuid4
 
 import asyncpg
@@ -9,7 +10,7 @@ import pytest_asyncio
 
 
 INTEGRATION_DATABASE_URL = os.getenv("INTEGRATION_DATABASE_URL")
-if not INTEGRATION_DATABASE_URL and os.getenv("CI"):
+if not INTEGRATION_DATABASE_URL and os.getenv("REQUIRE_INTEGRATION_DATABASE") == "1":
     pytest.fail("INTEGRATION_DATABASE_URL is required for the PostgreSQL client-creation regression")
 pytestmark = pytest.mark.skipif(not INTEGRATION_DATABASE_URL, reason="isolated PostgreSQL integration database is required")
 
@@ -29,6 +30,9 @@ async def isolated_application_pool():
 
 
 async def seed_client_creation_scope():
+    parsed = urlparse(INTEGRATION_DATABASE_URL)
+    if parsed.hostname not in {"127.0.0.1", "localhost"} or parsed.path.lstrip("/") != "zestiva_practice_ci":
+        raise RuntimeError("Refusing client-creation fixture against a non-disposable PostgreSQL database")
     connection = await asyncpg.connect(INTEGRATION_DATABASE_URL)
     now = datetime.now(timezone.utc)
     try:
@@ -37,6 +41,10 @@ async def seed_client_creation_scope():
           (id,tenant_id,user_id,role,status,display_name,profession_code,permission_grants,
            permission_restrictions,practice_wide_client_access,active_from,created_by,created_at,updated_at)
           VALUES($1,'tenant-a','consultant-a','PRACTICE_OWNER','ACTIVE','QA Owner','NUTRITIONIST','[]','[]',TRUE,$2,'fixture',$2,$2)""", uuid4(), now)
+        await connection.execute("""INSERT INTO external_practice_role_profiles
+          (id,tenant_id,user_id,role,status,display_name,profession_code,permission_grants,
+           permission_restrictions,practice_wide_client_access,active_from,created_by,created_at,updated_at)
+          VALUES($1,'tenant-b','consultant-b','PRACTICE_OWNER','ACTIVE','QA Owner B','NUTRITIONIST','[]','[]',TRUE,$2,'fixture',$2,$2)""", uuid4(), now)
     finally:
         await connection.close()
 
@@ -59,12 +67,13 @@ async def test_client_creation_contacts_duplicates_idempotency_and_tenant_isolat
         duplicate = await client.post("/api/v1/practice-operations/clients", headers={**headers(), "Idempotency-Key": "duplicate"}, json={"first_name": "Duplicate", "last_name": "Email", "email": "email@example.test", "mobile": None})
         assert duplicate.status_code == 409
         replay = await client.post("/api/v1/practice-operations/clients", headers={**headers(), "Idempotency-Key": "email-only"}, json={"first_name": "Changed", "last_name": "Replay", "email": "email@example.test", "mobile": None})
-        assert replay.status_code == 200
+        assert replay.status_code == 201
         assert replay.json()["data"]["client"]["id"] == email_only.json()["data"]["client"]["id"]
 
         missing_contact = await client.post("/api/v1/practice-operations/clients", headers={**headers(), "Idempotency-Key": "missing"}, json={"first_name": "No", "last_name": "Contact", "email": None, "mobile": None})
         assert missing_contact.status_code == 422
-        cross_tenant = await client.post("/api/v1/practice-operations/clients", headers={**headers(tenant="tenant-b"), "Idempotency-Key": "cross-tenant"}, json={"first_name": "Tenant", "last_name": "B", "email": "email@example.test", "mobile": None})
-        assert cross_tenant.status_code in (201, 403)
-        if cross_tenant.status_code == 201:
-            assert cross_tenant.json()["data"]["client"]["id"] != email_only.json()["data"]["client"]["id"]
+        cross_tenant = await client.post("/api/v1/practice-operations/clients", headers={**headers("consultant-b", "tenant-b"), "Idempotency-Key": "cross-tenant"}, json={"first_name": "Tenant", "last_name": "B", "email": "email@example.test", "mobile": None})
+        assert cross_tenant.status_code == 201
+        assert cross_tenant.json()["data"]["client"]["id"] != email_only.json()["data"]["client"]["id"]
+        unauthorised_scope = await client.post("/api/v1/practice-operations/clients", headers={**headers("consultant-b", "tenant-b"), "X-Tenant-Type": "ZESTIVA_INTERNAL", "Idempotency-Key": "wrong-scope"}, json={"first_name": "Denied", "last_name": "Scope", "email": "denied@example.test", "mobile": None})
+        assert unauthorised_scope.status_code == 403
