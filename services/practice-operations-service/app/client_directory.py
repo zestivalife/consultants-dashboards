@@ -11,6 +11,11 @@ def client_directory_projection(row: Mapping[str, Any]) -> dict[str, Any]:
     if not name:
         name = " ".join(part for part in (first_name, last_name) if part)
     if not name:
+        name = " ".join(part for part in (
+            str(row.get("practice_first_name") or "").strip(),
+            str(row.get("practice_last_name") or "").strip(),
+        ) if part)
+    if not name:
         # Basic contact identity comes from the administrator-created assignment
         # roster.  It is not a health-profile projection and grants no health access.
         name = str(row.get("assignment_display_name") or "").strip()
@@ -27,8 +32,9 @@ def client_directory_projection(row: Mapping[str, Any]) -> dict[str, Any]:
         "clientId": client_id,
         "connectionId": str(row["connection_id"]) if row.get("connection_id") else None,
         "name": name or "Unnamed client",
-        "email": values.get("email") or directory_email,
-        "mobile": values.get("mobile") or values.get("phone") or directory_mobile,
+        "email": values.get("email") or row.get("practice_email") or directory_email,
+        "mobile": values.get("mobile") or values.get("phone") or row.get("practice_mobile") or directory_mobile,
+        "origin": row.get("client_origin") or "FITEATSY_ASSIGNED",
         "status": row.get("relationship_status"),
         "relationshipStatus": row.get("relationship_status"),
         "assignmentStatus": row.get("assignment_status"),
