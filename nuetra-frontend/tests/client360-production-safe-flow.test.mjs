@@ -90,7 +90,7 @@ test('active Client 360 mount uses authorised Practice Operations contracts only
   assert.doesNotMatch(activeComponent, /getPendingExternalReportAnalyses\s*\(/);
   assert.doesNotMatch(activeComponent, /\/v1\/external\/clients\/.*\/360/);
   assert.match(activeComponent, /loadAuthorizedClient360\(client,getFiteatsyConnectionHealthContext\)/);
-  assert.match(activeComponent, /usesProfessionIntakeApi=usesProfessionWorkspace\|\|professionConfig\?\.profession==='DIETITIAN'/);
+  assert.match(activeComponent, /usesProfessionIntakeApi=usesProfessionIntakeInvitation\(professionConfig\?\.profession\)/);
 });
 
 test('Client 360 profile card safely uses the authorised overview when legacy basicProfile is absent or malformed', async () => {
