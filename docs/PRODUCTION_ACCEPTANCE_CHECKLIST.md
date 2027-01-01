@@ -12,3 +12,5 @@ Before release:
 - [ ] Authorised functional smoke test passes.
 - [ ] Protected/frozen feature smoke tests pass.
 - [ ] Data, schema, permissions and unrelated services are unchanged.
+
+Acceptance is recorded separately for source, CI, deployment, runtime, functional behaviour and protected-feature regression. Build/deployment success alone is insufficient.
