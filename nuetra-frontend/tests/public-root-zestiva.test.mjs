@@ -14,11 +14,14 @@ test("public root is isolated in its own component",()=>{
   assert.match(app,/marketing root is deliberately isolated/);
 });
 test("approved identity, metadata, video and CTA destinations are exact",()=>{
-  assert.match(source,/Zestiva Consultant — Intelligent Practice Operating System/);
+  assert.match(source,/Zestiva Consultant/);
+  assert.match(source,/Your intelligent<br\/>practice operating system\./);
+  assert.match(app,/Zestiva 360 \| Dietitian &amp; Consultant Practice Management Software/);
+  assert.match(app,/Manage client health profiles, personalised diet plans/);
   assert.match(source,/hf_20260601_110537_3a579fa0-7bbc-4d94-9d25-0e816c7840f5\.mp4/);
   assert.match(source,/https:\/\/consultant\.nuetra\.in\/login/);
   assert.match(source,/https:\/\/consultant\.nuetra\.in\/signup/);
-  assert.match(source,/canonical/);
+  assert.match(app,/canonical/);
 });
 test("video supports desktop delta scrubbing and mobile playback",()=>{
   assert.match(source,/min-width: 1024px/);
