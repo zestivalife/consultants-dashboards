@@ -12,8 +12,8 @@ test('public SEO pages have unique canonical paths and factual product language'
 });
 
 test('robots and sitemap keep private workspaces out of crawl discovery', () => {
-  const robots = read('pages/robots.txt.js');
-  const sitemap = read('pages/sitemap.xml.js');
+  const robots = read('public/robots.txt');
+  const sitemap = read('public/sitemap.xml');
   for (const path of ['/api/', '/dashboard/', '/workspace/', '/client-portal/', '/internal-admin/']) assert.match(robots, new RegExp(path.replaceAll('/', '\\/')));
   assert.doesNotMatch(sitemap, /workspace|dashboard|client-portal|client-information/);
   assert.match(sitemap, /features|dietitian-practice-management|faq/);
