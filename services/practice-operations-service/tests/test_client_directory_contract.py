@@ -24,6 +24,7 @@ def test_projection_exposes_only_directory_contract_fields():
     assert projected == {
         "id": "client-1", "clientId": "client-1", "connectionId": "connection-1",
         "name": "Asha Rao", "email": "asha@example.test", "mobile": None,
+        "origin": "FITEATSY_ASSIGNED",
         "status": "CONNECTED_CONSENT_ACTIVE", "relationshipStatus": "CONNECTED_CONSENT_ACTIVE",
         "assignmentStatus": "ACTIVE", "connectionState": "ACTIVE", "healthDataAuthorized": True,
         "consentedScopes": ["PROFILE", "HEALTH"],
