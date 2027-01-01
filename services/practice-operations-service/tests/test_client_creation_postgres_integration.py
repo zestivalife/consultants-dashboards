@@ -64,6 +64,21 @@ async def test_client_creation_contacts_duplicates_idempotency_and_tenant_isolat
         both = await client.post("/api/v1/practice-operations/clients", headers={**headers(), "Idempotency-Key": "both"}, json={"first_name": "Both", "last_name": "Contacts", "email": "both@example.test", "mobile": "+919700000000"})
         assert [response.status_code for response in (email_only, mobile_only, both)] == [201, 201, 201]
 
+        directory = await client.get("/api/v1/practice-operations/clients?limit=100", headers=headers())
+        assert directory.status_code == 200
+        rows = {row["clientId"]: row for row in directory.json()["data"]["clients"]}
+        for response, expected_name, expected_email, expected_mobile in (
+            (email_only, "Email Only", "email@example.test", None),
+            (mobile_only, "Mobile Only", None, "919762088888"),
+            (both, "Both Contacts", "both@example.test", "919700000000"),
+        ):
+            row = rows[response.json()["data"]["client"]["id"]]
+            assert row["name"] == expected_name
+            assert row["email"] == expected_email
+            assert row["mobile"] == expected_mobile
+            assert row["origin"] == "PRACTICE_CLIENT"
+            assert row["healthDataAuthorized"] is False
+
         duplicate = await client.post("/api/v1/practice-operations/clients", headers={**headers(), "Idempotency-Key": "duplicate"}, json={"first_name": "Duplicate", "last_name": "Email", "email": "email@example.test", "mobile": None})
         assert duplicate.status_code == 409
         replay = await client.post("/api/v1/practice-operations/clients", headers={**headers(), "Idempotency-Key": "email-only"}, json={"first_name": "Changed", "last_name": "Replay", "email": "email@example.test", "mobile": None})
