@@ -1,7 +1,7 @@
 # Zestiva 360 publication-readiness assessment
 
-Status: **NOT READY — SPECIFIC BLOCKERS**  
-Assessment commit: `f11804d02ceecfa9ec39254a6af017a5817e0ccf`  
+Status: **RELEASE CANDIDATE — MANAGEMENT FACTS REMAIN**
+Assessment commit: `PENDING — updated with the authorised publication copy`
 Branch: `codex/p1-zestiva360-legal-pages`
 
 This is a technical evidence register, not legal advice. Repository inspection was read-only. No production records, configuration, deployments, or application behavior were changed.
@@ -67,11 +67,11 @@ The repository contains client date-of-birth/identity fields in workflows, but t
 
 ## Legal wording mismatches and blockers
 
-The public draft still contains explicit unresolved markers and a review-draft notice, including processor/hosting and transfer schedule, retention schedule, minors policy, effective date, jurisdiction/dispute mechanism, privacy/grievance contact, and billing-entity confirmation. Those markers are publication-safe only while the pages remain an internal review draft; they are not suitable for public legal publication.
+The release candidate removes review-draft banners and bracketed placeholders. It uses qualified wording where production evidence is incomplete (provider paths, retention, transfers, guardian verification and export guarantees). A fixed calendar effective date was not supplied in the authorisation; the pages therefore state that Version 1.0 is effective on the date published. The operator should replace that phrase with the approved date if a fixed date is required.
 
 ## Publication decision
 
-**NOT READY — SPECIFIC BLOCKERS**
+**RELEASE CANDIDATE — PUBLICATION CHECK REQUIRED**
 
 Smallest corrective actions before publication:
 
@@ -79,8 +79,8 @@ Smallest corrective actions before publication:
 2. Confirm the live billing contract and implementable subscription/refund/cancellation behavior against the draft.
 3. Approve retention/deletion, minor/guardian, international-transfer and incident-response language.
 4. Approve final effective date, jurisdiction/dispute mechanism, named grievance contact and complete registered address/PIN.
-5. Replace every `[...VERIFY]` / `[...APPROVAL REQUIRED]` marker only after the corresponding decision is recorded.
-6. Re-run rendered public-page checks from a networked authorised environment, then obtain explicit Legal/management approval. Do not deploy as part of this audit.
+5. Confirm whether “effective on the date published” is the intended approved effective-date treatment; otherwise provide the fixed calendar date.
+6. Re-run rendered public-page checks from a networked authorised environment after deployment.
 
 ## Engineering governance
 
