@@ -15,7 +15,9 @@ test('directory projects tenant-scoped practice identity and explicit origin', (
 });
 
 test('practice clients remain in Client 360 while genuine pending Fiteatsy assignments stay restricted', () => {
-  assert.match(workspace, /client\.origin==='PRACTICE_CLIENT'/);
+  assert.match(workspace, /resolveClientWorkspace\(selected\)/);
+  assert.match(workspace, /resolveClientWorkspace\(client\)==='CLIENT_360'/);
+  assert.match(workspace, /resolveClientWorkspace\(selected\)==='ASSIGNED_RESTRICTED'/);
   assert.doesNotMatch(workspace, /PRACTICE_CLIENT_PENDING/);
-  assert.match(workspace, /relationshipStatus==='ASSIGNED_CONNECTION_PENDING'/);
+  assert.match(workspace, /AssignedClientAccessView/);
 });
