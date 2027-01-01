@@ -81,6 +81,9 @@ function toClientVM(client){
   const displayName=client.displayName||client.name||client.fullName||client.full_name||client.clientName||client.client_name||'Unnamed client';
   return {
     ...client,
+    relationshipStatus: client.origin === 'PRACTICE_CLIENT' && client.relationshipStatus === 'ASSIGNED_CONNECTION_PENDING'
+      ? 'PRACTICE_CLIENT_PENDING'
+      : client.relationshipStatus,
     displayName,
     displayStatus: STATUS_LABEL[client.relationshipStatus] || STATUS_LABEL[client.status] || 'Active',
     intakeLabel: intake,

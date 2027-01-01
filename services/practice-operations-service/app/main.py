@@ -5018,6 +5018,9 @@ async def list_practice_clients(request:Request,q:str|None=None,status:str|None=
         c.id connection_id,c.state,c.consented_scopes,c.connected_at,c.updated_at,
         c.directory_display_name,ra.display_name assignment_display_name,
         ra.email assignment_email,ra.mobile assignment_mobile,
+        pc.first_name practice_first_name,pc.last_name practice_last_name,
+        pc.email practice_email,pc.mobile practice_mobile,
+        CASE WHEN pc.client_id IS NOT NULL THEN 'PRACTICE_CLIENT' ELSE 'FITEATSY_ASSIGNED' END client_origin,
         CASE WHEN a.id IS NOT NULL OR ra.client_id IS NOT NULL THEN 'ACTIVE' ELSE 'NONE' END assignment_status,
         CASE
           WHEN c.state='ACTIVE' THEN 'CONNECTED_CONSENT_ACTIVE'
@@ -5028,6 +5031,7 @@ async def list_practice_clients(request:Request,q:str|None=None,status:str|None=
         (c.state='ACTIVE') health_data_authorized
       FROM visible_clients v
       LEFT JOIN remote_assignments ra ON ra.client_id=v.client_id
+      LEFT JOIN external_practice_clients pc ON pc.tenant_id=:tenant AND pc.client_id=v.client_id AND pc.status='ACTIVE'
       LEFT JOIN LATERAL (
         SELECT a.id,a.ended_at FROM external_client_team_assignments a
         WHERE a.tenant_id=:tenant AND a.client_id=v.client_id AND a.ended_at IS NULL
