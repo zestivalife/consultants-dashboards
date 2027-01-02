@@ -21,7 +21,7 @@ test('health records distinguish failed, loading, confirmed-empty, and data stat
 });
 
 test('biomarker projection never converts a total request failure to an empty list', () => {
-  for (const contract of ["status:'failed'", 'No empty state has been inferred', 'loadAuthorizedClient360(client,getFiteatsyConnectionHealthContext)', "setBiomarkerState({status:'failed'"]) {
+  for (const contract of ["status:'failed'", 'No empty state has been inferred', 'resolveConsentScopedClient().then(healthClient=>loadAuthorizedClient360(healthClient,getFiteatsyConnectionHealthContext))', "setBiomarkerState({status:'failed'"]) {
     assert.ok(client360.includes(contract), contract);
   }
 });
