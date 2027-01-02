@@ -26,7 +26,7 @@ async def require_fiteatsy_identity_verification(
             settings.fiteatsy_identity_verify_public_key.replace("\\n", "\n"),
             algorithms=["RS256"], issuer=settings.fiteatsy_identity_verify_issuer,
             audience=settings.fiteatsy_identity_verify_audience,
-            options={"require": ["iss", "aud", "sub", "iat", "exp", "jti", "permission", "purpose", "tenant_id", "actor_id", "source_client_id"]},
+            options={"require": ["iss", "aud", "sub", "iat", "exp", "jti", "permission", "purpose", "tenant_id", "actor_id", "source_client_id", "nonce"]},
             leeway=5,
         )
     except jwt.PyJWTError as exc:

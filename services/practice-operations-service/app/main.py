@@ -346,6 +346,7 @@ async def verify_fiteatsy_client_identity(request: Request, body: dict, authorit
         "source_client_id": source_client_id,
         "tenant_id": tenant_id,
         "consultant_id": actor_id,
+        "nonce": authority.get("nonce"),
         "client_status": row["status"],
         # Practice Operations has no authoritative Fiteatsy mapping table;
         # absence of a local mapping is therefore intentionally ambiguous.
