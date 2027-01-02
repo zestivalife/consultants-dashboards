@@ -2,7 +2,7 @@
 from alembic import op
 
 revision = "0066_client_identity_provenance"
-down_revision = "0065_fiteatsy_identity_verification_replay"
+down_revision = "fiteatsy_identity_replay"
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """Replay protection for the Fiteatsy identity verification contract."""
 from alembic import op
 
-revision = "0065_fiteatsy_identity_verification_replay"
+revision = "fiteatsy_identity_replay"
 down_revision = "0064_external_practice_clients"
 branch_labels = None
 depends_on = None
