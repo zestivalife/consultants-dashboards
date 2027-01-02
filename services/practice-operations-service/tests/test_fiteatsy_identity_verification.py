@@ -44,7 +44,7 @@ async def test_signed_identity_verification_requires_key_id_and_replay_claim(mon
         "iat": int(now.timestamp()), "exp": int((now + timedelta(seconds=30)).timestamp()),
         "jti": "jti-1", "permission": verifier.PERMISSION,
         "purpose": verifier.PURPOSE, "tenant_id": "tenant-1", "actor_id": "actor-1",
-        "source_client_id": "pc-1",
+        "source_client_id": "pc-1", "nonce": "nonce-1",
     }, private_pem, algorithm="RS256", headers={"kid": "identity-key-1"})
     monkeypatch.setattr(verifier, "get_settings", lambda: SimpleNamespace(
         fiteatsy_identity_verify_public_key=public_pem,
@@ -59,7 +59,17 @@ async def test_signed_identity_verification_requires_key_id_and_replay_claim(mon
     assert db.commits == 1
 
     with pytest.raises(Exception):
-        await verifier.require_fiteatsy_identity_verification(token.replace("identity", "identity"), db)
+        await verifier.require_fiteatsy_identity_verification(token, db)
+
+    missing_nonce = jwt.encode({
+        "iss": "fiteatsy-backend", "aud": "practice-operations-service", "sub": "actor-1",
+        "iat": int(now.timestamp()), "exp": int((now + timedelta(seconds=30)).timestamp()),
+        "jti": "jti-missing-nonce", "permission": verifier.PERMISSION,
+        "purpose": verifier.PURPOSE, "tenant_id": "tenant-1", "actor_id": "actor-1",
+        "source_client_id": "pc-1",
+    }, private_pem, algorithm="RS256", headers={"kid": "identity-key-1"})
+    with pytest.raises(Exception):
+        await verifier.require_fiteatsy_identity_verification(missing_nonce, db)
 
 
 @pytest.mark.asyncio
