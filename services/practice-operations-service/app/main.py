@@ -317,6 +317,7 @@ def context(x_user_id: str | None = Header(None), x_tenant_id: str | None = Head
 
 @app.post("/api/v1/internal/fiteatsy/client-identity/verify")
 async def verify_fiteatsy_client_identity(request: Request, body: dict, authority=Depends(require_fiteatsy_identity_verification), db: AsyncSession = Depends(get_db)):
+    correlation_id = request.headers.get("x-correlation-id") or str(uuid4())
     source_client_id = str(body.get("source_client_id") or "")
     if authority.get("source_client_id") != source_client_id or not source_client_id.startswith("pc_"):
         return error(request, 400, "IDENTITY_SOURCE_MISMATCH", "The signed source client identity does not match the request.")
@@ -338,7 +339,23 @@ async def verify_fiteatsy_client_identity(request: Request, body: dict, authorit
       LIMIT 1"""), {"tenant": tenant_id, "client": source_client_id, "actor": actor_id})).first()
     if row["created_by"] != actor_id and not assignment:
         return error(request, 403, "PRACTICE_CLIENT_AUTHORITY_REQUIRED", "The consultant is not authorised for this client.")
-    return {"verified": True, "source_system": "PRACTICE_OPERATIONS", "source_client_id": source_client_id, "tenant_id": tenant_id, "consultant_id": actor_id, "first_name": row["first_name"], "last_name": row["last_name"], "email": row["email"], "mobile": row["mobile"]}
+    return {
+        "contract_version": "1",
+        "correlation_id": correlation_id,
+        "source_system": "PRACTICE_OPERATIONS",
+        "source_client_id": source_client_id,
+        "tenant_id": tenant_id,
+        "consultant_id": actor_id,
+        "client_status": row["status"],
+        # Practice Operations has no authoritative Fiteatsy mapping table;
+        # absence of a local mapping is therefore intentionally ambiguous.
+        "identity_state": "AMBIGUOUS",
+        "source_provenance": {"record": "external_practice_clients", "created_by": row["created_by"]},
+        "first_name": row["first_name"],
+        "last_name": row["last_name"],
+        "email": row["email"],
+        "mobile": row["mobile"],
+    }
 
 
 def external_only(request: Request, ctx):
