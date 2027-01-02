@@ -12,7 +12,7 @@ const biomarkerHistory = fs.readFileSync(new URL('../components/external/Externa
 const enhancements = fs.readFileSync(new URL('../components/external/ExternalClientProfileEnhancements.jsx', import.meta.url), 'utf8');
 
 test('connected external Client 360 uses the consented Practice Operations health context', () => {
-  assert.match(component, /loadAuthorizedClient360\(client,getFiteatsyConnectionHealthContext\)/);
+  assert.match(component, /loadAuthorizedClient360\(healthClient,getFiteatsyConnectionHealthContext\)/);
   const initialLoad = component.match(/const load = async \(\) => \{[\s\S]*?\n  const loadPendingReportReviews/)?.[0] || '';
   assert.doesNotMatch(initialLoad, /getExternalClient360\(client\.id\)/);
 });
@@ -165,7 +165,7 @@ test('authorised health-context projection exposes connection-scoped health reco
 test('connected Client 360 binds health records and does not expose a mutable connection status selector', () => {
   assert.match(component,/documents=\{data\.documents\|\|\[\]\}/);
   assert.match(component,/!client\.connectionId&&<select aria-label="Client status"/);
-  assert.match(component,/loadAuthorizedClient360\(client,getFiteatsyConnectionHealthContext\)/);
+  assert.match(component,/loadAuthorizedClient360\(healthClient,getFiteatsyConnectionHealthContext\)/);
   assert.doesNotMatch(component,/getExternalClient360\(client\.id\)/);
   assert.match(component,/connectionRecords=\{client\.connectionId\?\(baseData\?\.healthRecords\|\|\[\]\):null\}/);
 });

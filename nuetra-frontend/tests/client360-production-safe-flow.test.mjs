@@ -89,7 +89,7 @@ test('active Client 360 mount uses authorised Practice Operations contracts only
   assert.doesNotMatch(activeComponent, /getExternalTransientBiomarkers\s*\(/);
   assert.doesNotMatch(activeComponent, /getPendingExternalReportAnalyses\s*\(/);
   assert.doesNotMatch(activeComponent, /\/v1\/external\/clients\/.*\/360/);
-  assert.match(activeComponent, /loadAuthorizedClient360\(client,getFiteatsyConnectionHealthContext\)/);
+  assert.match(activeComponent, /loadAuthorizedClient360\(healthClient,getFiteatsyConnectionHealthContext\)/);
   assert.match(activeComponent, /usesProfessionIntakeApi=usesProfessionIntakeInvitation\(professionConfig\?\.profession\)/);
 });
 
