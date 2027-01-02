@@ -5149,26 +5149,27 @@ async def create_practice_client(body:PracticeClientCreate,request:Request,
       {"tenant":ctx["tenant_id"],"email":email,"mobile":mobile})).scalar_one_or_none()
     if existing:return error(request,409,"CLIENT_ALREADY_EXISTS","A client with this contact already exists in this practice")
     client_id=f"pc_{uuid4()}";now=datetime.now(timezone.utc)
+    provenance_event_id = str(uuid4())
     await db.execute(text("""INSERT INTO external_practice_clients
       (id,tenant_id,client_id,first_name,last_name,email,email_key,mobile,mobile_key,status,created_by,created_at,updated_at,idempotency_key,source_system,identity_provenance,provenance_event_id)
       VALUES (:id,:tenant,:client,:first,:last,:email,:email,:mobile,:mobile,'ACTIVE',:actor,:now,:now,:key,'PRACTICE_OPERATIONS','SERVER_CREATED_UNMAPPED',:event)"""),
       {"id":uuid4(),"tenant":ctx["tenant_id"],"client":client_id,"first":first_name,"last":last_name,
-       "email":email,"mobile":mobile,"actor":ctx["user_id"],"now":now,"key":idempotency_key,"event":str(uuid4())})
+       "email":email,"mobile":mobile,"actor":ctx["user_id"],"now":now,"key":idempotency_key,"event":provenance_event_id})
     await db.execute(text("""INSERT INTO external_client_team_assignments
       (id,tenant_id,client_id,user_id,assignment_role,assigned_by,assigned_at,reason)
       VALUES (:id,:tenant,:client,:user,'PRIMARY_PRACTITIONER',:user,:now,'Client created by consultant')"""),
       {"id":uuid4(),"tenant":ctx["tenant_id"],"client":client_id,"user":ctx["user_id"],"now":now})
-    await _team_audit(db,ctx,"CLIENT_CREATED",client_id=client_id,metadata={"source":"CONSULTANT_WORKSPACE"})
+    await _team_audit(db,ctx,"CLIENT_CREATED",event_id=provenance_event_id,client_id=client_id,metadata={"source":"CONSULTANT_WORKSPACE"})
     return {"success":True,"data":{"client":{"id":client_id,"clientId":client_id,
       "name":" ".join(filter(None,[first_name,last_name])),"assignmentStatus":"ACTIVE","healthDataAuthorized":False}},
       "error":None,"request_id":request.state.correlation_id}
 
 
-async def _team_audit(db,ctx,event_type,target_user_id=None,client_id=None,old_value=None,new_value=None,metadata=None):
+async def _team_audit(db,ctx,event_type,target_user_id=None,client_id=None,old_value=None,new_value=None,metadata=None,event_id=None):
     await db.execute(text("""INSERT INTO external_team_audit_events
       (id,tenant_id,event_type,actor_id,target_user_id,client_id,old_value,new_value,metadata,created_at)
       VALUES (:id,:tenant,:event,:actor,:target,:client,CAST(:old AS jsonb),CAST(:new AS jsonb),CAST(:metadata AS jsonb),:now)"""),{
-      "id":uuid4(),"tenant":ctx["tenant_id"],"event":event_type,"actor":ctx["user_id"],"target":target_user_id,
+      "id":event_id or uuid4(),"tenant":ctx["tenant_id"],"event":event_type,"actor":ctx["user_id"],"target":target_user_id,
       "client":client_id,"old":json.dumps(old_value) if old_value is not None else None,
       "new":json.dumps(new_value) if new_value is not None else None,"metadata":json.dumps(metadata or {}),"now":datetime.now(timezone.utc)})
 
