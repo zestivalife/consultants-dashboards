@@ -7,6 +7,7 @@ import hashlib
 import re
 import secrets
 import structlog
+import jwt
 import httpx
 import phonenumbers
 from pydantic import ValidationError
@@ -339,14 +340,16 @@ async def verify_fiteatsy_client_identity(request: Request, body: dict, authorit
       LIMIT 1"""), {"tenant": tenant_id, "client": source_client_id, "actor": actor_id})).first()
     if row["created_by"] != actor_id and not assignment:
         return error(request, 403, "PRACTICE_CLIENT_AUTHORITY_REQUIRED", "The consultant is not authorised for this client.")
-    return {
+    settings = get_settings()
+    if not settings.practice_identity_response_private_key or not settings.practice_identity_response_key_id:
+        return error(request, 503, "IDENTITY_RESPONSE_SIGNING_UNAVAILABLE", "Identity verification signing is unavailable.")
+    payload = {
         "contract_version": "1",
         "correlation_id": correlation_id,
         "source_system": "PRACTICE_OPERATIONS",
         "source_client_id": source_client_id,
         "tenant_id": tenant_id,
         "consultant_id": actor_id,
-        "nonce": authority.get("nonce"),
         "client_status": row["status"],
         # Practice Operations has no authoritative Fiteatsy mapping table;
         # absence of a local mapping is therefore intentionally ambiguous.
@@ -356,7 +359,17 @@ async def verify_fiteatsy_client_identity(request: Request, body: dict, authorit
         "last_name": row["last_name"],
         "email": row["email"],
         "mobile": row["mobile"],
+        "iss": settings.practice_identity_response_issuer,
+        "aud": settings.practice_identity_response_audience,
+        "iat": int(datetime.now(timezone.utc).timestamp()),
+        "exp": int(datetime.now(timezone.utc).timestamp()) + 60,
+        "jti": str(uuid4()),
+        "permission": "practice.client.identity.verify",
+        "purpose": "external_client_identity_verification_response",
+        "nonce": authority.get("nonce"),
     }
+    token = jwt.encode(payload, settings.practice_identity_response_private_key.replace("\\n", "\n"), algorithm="RS256", headers={"kid": settings.practice_identity_response_key_id})
+    return {"signed_response": token, "correlation_id": correlation_id}
 
 
 def external_only(request: Request, ctx):

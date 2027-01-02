@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     fiteatsy_identity_verify_key_id: str | None = Field(default=None, validation_alias=AliasChoices("FITEATSY_IDENTITY_VERIFY_KEY_ID", "fiteatsy_identity_verify_key_id"))
     fiteatsy_identity_verify_issuer: str = Field(default="fiteatsy-backend", validation_alias=AliasChoices("FITEATSY_IDENTITY_VERIFY_ISSUER", "fiteatsy_identity_verify_issuer"))
     fiteatsy_identity_verify_audience: str = Field(default="practice-operations-service", validation_alias=AliasChoices("FITEATSY_IDENTITY_VERIFY_AUDIENCE", "fiteatsy_identity_verify_audience"))
+    practice_identity_response_private_key: str | None = Field(default=None, validation_alias=AliasChoices("PRACTICE_IDENTITY_RESPONSE_PRIVATE_KEY", "practice_identity_response_private_key"))
+    practice_identity_response_key_id: str | None = Field(default=None, validation_alias=AliasChoices("PRACTICE_IDENTITY_RESPONSE_KEY_ID", "practice_identity_response_key_id"))
+    practice_identity_response_issuer: str = Field(default="practice-operations-service", validation_alias=AliasChoices("PRACTICE_IDENTITY_RESPONSE_ISSUER", "practice_identity_response_issuer"))
+    practice_identity_response_audience: str = Field(default="fiteatsy-backend", validation_alias=AliasChoices("PRACTICE_IDENTITY_RESPONSE_AUDIENCE", "practice_identity_response_audience"))
 
     model_config = {"env_file": ".env", "case_sensitive": False}
 
