@@ -316,6 +316,38 @@ def context(x_user_id: str | None = Header(None), x_tenant_id: str | None = Head
     return {"user_id": x_user_id, "tenant_id": x_tenant_id, "role": role, "tenant_type": x_tenant_type, "email": (x_user_email or "").lower(), "profession_code": x_profession_code, "permissions": {item.strip() for item in (x_user_permissions or "").split(",") if item.strip()}}
 
 
+def external_only(request: Request, ctx):
+    if not ctx:
+        return error(request, 401, "AUTHENTICATION_REQUIRED", "Authentication is required")
+    if ctx.get("tenant_type") not in {"INDEPENDENT_CONSULTANT", "PRACTICE", "CLINIC"}:
+        return error(request, 403, "EXTERNAL_PRACTICE_SCOPE_REQUIRED", "External practice access is required")
+    return None
+
+
+def internal_profile_only(request: Request, ctx, *, write: bool = False):
+    if not ctx:
+        return error(request, 401, "AUTHENTICATION_REQUIRED", "Authentication is required")
+    if ctx.get("tenant_type") != "ZESTIVA_INTERNAL" or not ctx.get("tenant_id"):
+        return error(request, 403, "INTERNAL_PROFILE_SCOPE_REQUIRED", "Internal client profile access is required")
+    permissions = ctx.get("permissions", set())
+    read_allowed = bool(permissions & {"client_read", "internal.operations.manage"})
+    write_allowed = bool(permissions & {"plan_review", "internal.operations.manage"})
+    if not read_allowed or (write and not write_allowed):
+        return error(request, 403, "INTERNAL_CLIENT_PERMISSION_REQUIRED", "You do not have permission to access Internal client profiles")
+    return None
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    logger.info("service_starting", service=get_settings().app_name)
+    yield
+    await engine().dispose()
+
+
+app = FastAPI(title="Practice Operations Service", version=get_settings().app_version, lifespan=lifespan)
+app.include_router(build_fiteatsy_connection_router(context, external_only, error))
+
+
 @app.post("/api/v1/internal/fiteatsy/client-identity/verify")
 async def verify_fiteatsy_client_identity(request: Request, body: dict, authority=Depends(require_fiteatsy_identity_verification), db: AsyncSession = Depends(get_db)):
     correlation_id = request.headers.get("x-correlation-id") or str(uuid4())
@@ -376,37 +408,6 @@ async def verify_fiteatsy_client_identity(request: Request, body: dict, authorit
     token = jwt.encode(payload, settings.practice_identity_response_private_key.replace("\\n", "\n"), algorithm="RS256", headers={"kid": settings.practice_identity_response_key_id})
     return {"signed_response": token, "correlation_id": correlation_id}
 
-
-def external_only(request: Request, ctx):
-    if not ctx:
-        return error(request, 401, "AUTHENTICATION_REQUIRED", "Authentication is required")
-    if ctx.get("tenant_type") not in {"INDEPENDENT_CONSULTANT", "PRACTICE", "CLINIC"}:
-        return error(request, 403, "EXTERNAL_PRACTICE_SCOPE_REQUIRED", "External practice access is required")
-    return None
-
-
-def internal_profile_only(request: Request, ctx, *, write: bool = False):
-    if not ctx:
-        return error(request, 401, "AUTHENTICATION_REQUIRED", "Authentication is required")
-    if ctx.get("tenant_type") != "ZESTIVA_INTERNAL" or not ctx.get("tenant_id"):
-        return error(request, 403, "INTERNAL_PROFILE_SCOPE_REQUIRED", "Internal client profile access is required")
-    permissions = ctx.get("permissions", set())
-    read_allowed = bool(permissions & {"client_read", "internal.operations.manage"})
-    write_allowed = bool(permissions & {"plan_review", "internal.operations.manage"})
-    if not read_allowed or (write and not write_allowed):
-        return error(request, 403, "INTERNAL_CLIENT_PERMISSION_REQUIRED", "You do not have permission to access Internal client profiles")
-    return None
-
-
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
-    logger.info("service_starting", service=get_settings().app_name)
-    yield
-    await engine().dispose()
-
-
-app = FastAPI(title="Practice Operations Service", version=get_settings().app_version, lifespan=lifespan)
-app.include_router(build_fiteatsy_connection_router(context, external_only, error))
 
 
 @app.get("/api/v1/practice-operations/clients/{client_id}/profile-enrichment")
