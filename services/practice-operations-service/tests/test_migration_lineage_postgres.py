@@ -171,7 +171,7 @@ def test_both_migration_heads_converge_without_losing_records(migrated_database)
     with psycopg.connect(url) as connection:
         assert {row[0] for row in connection.execute(
             "SELECT version_num FROM practice_operations_alembic_version"
-        ).fetchall()} == {"0064_external_practice_clients", "0062_fiteatsy_care_templates"}
+        ).fetchall()} == {"0066_client_identity_provenance", "0062_fiteatsy_care_templates"}
         assert connection.execute(
             "SELECT id::text FROM external_client_team_assignments WHERE id = %s",
             (sentinels["assignment_id"],),
