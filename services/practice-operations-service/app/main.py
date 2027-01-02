@@ -130,6 +130,7 @@ from app.client_portal import PortalTokenError, issue_portal_token, portal_token
 from app.communications import InvalidPhone, normalize_phone
 from app.domain import calendar_window, consultation_transition, factual_summary
 from app.db import get_db, engine
+from app.fiteatsy_identity_verification import require_fiteatsy_identity_verification
 from app.profession_intake import (FROZEN_PROFESSIONS, SUPPORTED_PROFESSIONS,
                                    IntakeTokenError, issue_token, token_hash,
                                    validate_token)
@@ -312,6 +313,32 @@ def context(x_user_id: str | None = Header(None), x_tenant_id: str | None = Head
     if not x_tenant_id and role not in {"SUPER_ADMIN","SUPERUSER","PLATFORM_OWNER"}:
         return None
     return {"user_id": x_user_id, "tenant_id": x_tenant_id, "role": role, "tenant_type": x_tenant_type, "email": (x_user_email or "").lower(), "profession_code": x_profession_code, "permissions": {item.strip() for item in (x_user_permissions or "").split(",") if item.strip()}}
+
+
+@app.post("/api/v1/internal/fiteatsy/client-identity/verify")
+async def verify_fiteatsy_client_identity(request: Request, body: dict, authority=Depends(require_fiteatsy_identity_verification), db: AsyncSession = Depends(get_db)):
+    source_client_id = str(body.get("source_client_id") or "")
+    if authority.get("source_client_id") != source_client_id or not source_client_id.startswith("pc_"):
+        return error(request, 400, "IDENTITY_SOURCE_MISMATCH", "The signed source client identity does not match the request.")
+    tenant_id = str(authority.get("tenant_id") or "")
+    actor_id = str(authority.get("actor_id") or authority.get("sub") or "")
+    authority_row = (await db.execute(text("""SELECT role
+      FROM external_practice_role_profiles
+      WHERE user_id=:actor AND tenant_id=:tenant AND status='ACTIVE'
+        AND role IN ('PRACTICE_OWNER','PRACTITIONER','CONSULTANT')
+      LIMIT 1"""), {"actor": actor_id, "tenant": tenant_id})).mappings().first()
+    if not authority_row:
+        return error(request, 403, "PRACTICE_CLIENT_AUTHORITY_REQUIRED", "The consultant is not authorised for this practice.")
+    row = (await db.execute(text("""SELECT client_id,first_name,last_name,email,mobile,status,created_by
+      FROM external_practice_clients WHERE tenant_id=:tenant AND client_id=:client AND status='ACTIVE'"""), {"tenant": tenant_id, "client": source_client_id})).mappings().first()
+    if not row:
+        return error(request, 404, "PRACTICE_CLIENT_NOT_FOUND", "The authorised practice client was not found.")
+    assignment = (await db.execute(text("""SELECT 1 FROM external_client_team_assignments
+      WHERE tenant_id=:tenant AND client_id=:client AND user_id=:actor AND ended_at IS NULL
+      LIMIT 1"""), {"tenant": tenant_id, "client": source_client_id, "actor": actor_id})).first()
+    if row["created_by"] != actor_id and not assignment:
+        return error(request, 403, "PRACTICE_CLIENT_AUTHORITY_REQUIRED", "The consultant is not authorised for this client.")
+    return {"verified": True, "source_system": "PRACTICE_OPERATIONS", "source_client_id": source_client_id, "tenant_id": tenant_id, "consultant_id": actor_id, "first_name": row["first_name"], "last_name": row["last_name"], "email": row["email"], "mobile": row["mobile"]}
 
 
 def external_only(request: Request, ctx):

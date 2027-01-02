@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     external_fiteatsy_outbound_key_id: str | None = Field(default=None, validation_alias=AliasChoices("EXTERNAL_FITEATSY_OUTBOUND_KEY_ID", "external_fiteatsy_outbound_key_id"))
     external_fiteatsy_outbound_issuer: str = Field(default="zestiva-platform", validation_alias=AliasChoices("EXTERNAL_FITEATSY_OUTBOUND_ISSUER", "external_fiteatsy_outbound_issuer"))
     external_fiteatsy_outbound_audience: str = Field(default="fiteatsy-backend", validation_alias=AliasChoices("EXTERNAL_FITEATSY_OUTBOUND_AUDIENCE", "external_fiteatsy_outbound_audience"))
+    fiteatsy_identity_verify_public_key: str | None = Field(default=None, validation_alias=AliasChoices("FITEATSY_IDENTITY_VERIFY_PUBLIC_KEY", "fiteatsy_identity_verify_public_key"))
+    fiteatsy_identity_verify_key_id: str | None = Field(default=None, validation_alias=AliasChoices("FITEATSY_IDENTITY_VERIFY_KEY_ID", "fiteatsy_identity_verify_key_id"))
+    fiteatsy_identity_verify_issuer: str = Field(default="fiteatsy-backend", validation_alias=AliasChoices("FITEATSY_IDENTITY_VERIFY_ISSUER", "fiteatsy_identity_verify_issuer"))
+    fiteatsy_identity_verify_audience: str = Field(default="practice-operations-service", validation_alias=AliasChoices("FITEATSY_IDENTITY_VERIFY_AUDIENCE", "fiteatsy_identity_verify_audience"))
 
     model_config = {"env_file": ".env", "case_sensitive": False}
 
