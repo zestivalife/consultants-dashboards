@@ -330,7 +330,7 @@ async def verify_fiteatsy_client_identity(request: Request, body: dict, authorit
       LIMIT 1"""), {"actor": actor_id, "tenant": tenant_id})).mappings().first()
     if not authority_row:
         return error(request, 403, "PRACTICE_CLIENT_AUTHORITY_REQUIRED", "The consultant is not authorised for this practice.")
-    row = (await db.execute(text("""SELECT client_id,first_name,last_name,email,mobile,status,created_by
+    row = (await db.execute(text("""SELECT client_id,first_name,last_name,email,mobile,status,created_by,source_system,identity_provenance,provenance_event_id
       FROM external_practice_clients WHERE tenant_id=:tenant AND client_id=:client AND status='ACTIVE'"""), {"tenant": tenant_id, "client": source_client_id})).mappings().first()
     if not row:
         return error(request, 404, "PRACTICE_CLIENT_NOT_FOUND", "The authorised practice client was not found.")
@@ -349,8 +349,8 @@ async def verify_fiteatsy_client_identity(request: Request, body: dict, authorit
         "client_status": row["status"],
         # Practice Operations has no authoritative Fiteatsy mapping table;
         # absence of a local mapping is therefore intentionally ambiguous.
-        "identity_state": "AMBIGUOUS",
-        "source_provenance": {"record": "external_practice_clients", "created_by": row["created_by"]},
+        "identity_state": "UNMAPPED_NEW" if row["identity_provenance"] == "SERVER_CREATED_UNMAPPED" and row["source_system"] == "PRACTICE_OPERATIONS" else "AMBIGUOUS",
+        "source_provenance": {"record": "external_practice_clients", "created_by": row["created_by"], "event_id": row["provenance_event_id"]},
         "first_name": row["first_name"],
         "last_name": row["last_name"],
         "email": row["email"],
@@ -5136,10 +5136,10 @@ async def create_practice_client(body:PracticeClientCreate,request:Request,
     if existing:return error(request,409,"CLIENT_ALREADY_EXISTS","A client with this contact already exists in this practice")
     client_id=f"pc_{uuid4()}";now=datetime.now(timezone.utc)
     await db.execute(text("""INSERT INTO external_practice_clients
-      (id,tenant_id,client_id,first_name,last_name,email,email_key,mobile,mobile_key,status,created_by,created_at,updated_at,idempotency_key)
-      VALUES (:id,:tenant,:client,:first,:last,:email,:email,:mobile,:mobile,'ACTIVE',:actor,:now,:now,:key)"""),
+      (id,tenant_id,client_id,first_name,last_name,email,email_key,mobile,mobile_key,status,created_by,created_at,updated_at,idempotency_key,source_system,identity_provenance,provenance_event_id)
+      VALUES (:id,:tenant,:client,:first,:last,:email,:email,:mobile,:mobile,'ACTIVE',:actor,:now,:now,:key,'PRACTICE_OPERATIONS','SERVER_CREATED_UNMAPPED',:event)"""),
       {"id":uuid4(),"tenant":ctx["tenant_id"],"client":client_id,"first":first_name,"last":last_name,
-       "email":email,"mobile":mobile,"actor":ctx["user_id"],"now":now,"key":idempotency_key})
+       "email":email,"mobile":mobile,"actor":ctx["user_id"],"now":now,"key":idempotency_key,"event":str(uuid4())})
     await db.execute(text("""INSERT INTO external_client_team_assignments
       (id,tenant_id,client_id,user_id,assignment_role,assigned_by,assigned_at,reason)
       VALUES (:id,:tenant,:client,:user,'PRIMARY_PRACTITIONER',:user,:now,'Client created by consultant')"""),
