@@ -347,6 +347,33 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Practice Operations Service", version=get_settings().app_version, lifespan=lifespan)
 app.include_router(build_fiteatsy_connection_router(context, external_only, error))
 
+async def _auth_service_solo_owner(db, actor_id: str, tenant_id: str) -> bool:
+    """Verify the supported solo-practice owner contract, fail closed."""
+    settings = get_settings()
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.get(
+                f"{settings.auth_service_url.rstrip('/')}/api/v1/auth/me",
+                headers={"X-User-Id": actor_id},
+            )
+        if response.status_code != 200:
+            return False
+        payload = response.json()
+        account = payload.get("data") or payload
+        current = account.get("currentTenant") or {}
+        return bool(
+            account.get("id") == actor_id
+            and account.get("is_active") is True
+            and account.get("status") == "ACTIVE"
+            and current.get("tenantId") == tenant_id
+            and current.get("tenantType") == "PRACTICE"
+            and current.get("currentMembershipRole") == "OWNER"
+            and current.get("membershipStatus") == "active"
+            and current.get("resolutionPath") == "MEMBERSHIP"
+        )
+    except (httpx.HTTPError, ValueError, TypeError):
+        return False
+
 
 @app.post("/api/v1/internal/fiteatsy/client-identity/verify")
 async def verify_fiteatsy_client_identity(request: Request, body: dict, authority=Depends(require_fiteatsy_identity_verification), db: AsyncSession = Depends(get_db)):
@@ -361,7 +388,7 @@ async def verify_fiteatsy_client_identity(request: Request, body: dict, authorit
       WHERE user_id=:actor AND tenant_id=:tenant AND status='ACTIVE'
         AND role IN ('PRACTICE_OWNER','PRACTITIONER','CONSULTANT')
       LIMIT 1"""), {"actor": actor_id, "tenant": tenant_id})).mappings().first()
-    if not authority_row:
+    if not authority_row and not await _auth_service_solo_owner(db, actor_id, tenant_id):
         return error(request, 403, "PRACTICE_CLIENT_AUTHORITY_REQUIRED", "The consultant is not authorised for this practice.")
     row = (await db.execute(text("""SELECT client_id,first_name,last_name,email,mobile,status,created_by,source_system,identity_provenance,provenance_event_id
       FROM external_practice_clients WHERE tenant_id=:tenant AND client_id=:client AND status='ACTIVE'"""), {"tenant": tenant_id, "client": source_client_id})).mappings().first()
