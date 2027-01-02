@@ -302,6 +302,10 @@ export async function downloadExternalClientDocument(clientId, documentId, fileN
   URL.revokeObjectURL(anchor.href);
 }
 
+export function getPracticeClientIdentity(sourceClientId) {
+  return requestFiteatsy(`/v1/external/clients/practice-clients/${encodeURIComponent(sourceClientId)}/identity`, { method: 'GET' });
+}
+
 export function registerPracticeClientIdentity(sourceClientId) {
   return requestFiteatsy(`/v1/external/clients/practice-clients/${encodeURIComponent(sourceClientId)}/identity`, { method: 'POST' });
 }
